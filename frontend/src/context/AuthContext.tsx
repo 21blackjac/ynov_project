@@ -1,0 +1,150 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import type { ReactNode } from 'react';
+import {
+  fetchMe,
+  login as apiLogin,
+  adminLogin as apiAdminLogin,
+  register as apiRegister,
+  updateProfile as apiUpdateProfile,
+} from '../api/auth';
+import type { User, UpdateProfilePayload } from '../api/auth';
+import { setAuthToken } from '../api/client';
+
+interface AuthContextValue {
+  user: User | null;
+  loading: boolean;
+  error: string | null;
+  login: (email: string, password: string) => Promise<void>;
+  adminLogin: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => void;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<void>;
+  // Used to set session from an existing JWT (e.g. Clerk social login)
+  setSessionFromToken: (token: string) => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function init() {
+      try {
+        const me = await fetchMe();
+        if (isMounted) {
+          setUser(me.user);
+        }
+      } catch {
+        // ignore, likely unauthenticated
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+    init();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  async function handleLogin(email: string, password: string) {
+    setError(null);
+    try {
+      const res = await apiLogin(email, password);
+      setAuthToken(res.token);
+      setUser(res.user);
+    } catch (err: unknown) {
+      setAuthToken(null);
+      setUser(null);
+      setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Login failed');
+      throw err;
+    }
+  }
+
+  async function handleRegister(name: string, email: string, password: string) {
+    setError(null);
+    try {
+      await apiRegister(name, email, password);
+      // Do not set token or user — user must sign in on the login page
+    } catch (err: unknown) {
+      setAuthToken(null);
+      setUser(null);
+      setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Registration failed');
+      throw err;
+    }
+  }
+
+  async function handleAdminLogin(email: string, password: string) {
+    setError(null);
+    try {
+      const res = await apiAdminLogin(email, password);
+      setAuthToken(res.token);
+      setUser(res.user);
+    } catch (err: unknown) {
+      setAuthToken(null);
+      setUser(null);
+      setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Admin login failed');
+      throw err;
+    }
+  }
+
+  async function handleUpdateProfile(payload: UpdateProfilePayload) {
+    setError(null);
+    try {
+      const res = await apiUpdateProfile(payload);
+      setUser(res.user);
+    } catch (err: unknown) {
+      setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Profile update failed');
+      throw err;
+    }
+  }
+
+  function logout() {
+    setAuthToken(null);
+    setUser(null);
+    setError(null);
+  }
+
+  const value: AuthContextValue = {
+    user,
+    loading,
+    error,
+    login: handleLogin,
+    adminLogin: handleAdminLogin,
+    register: handleRegister,
+    logout,
+    updateProfile: handleUpdateProfile,
+    setSessionFromToken: async (token: string) => {
+      setError(null);
+      try {
+        setAuthToken(token);
+        const me = await fetchMe();
+        setUser(me.user);
+      } catch {
+        setAuthToken(null);
+        setUser(null);
+      }
+    },
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within AuthProvider');
+  }
+  return ctx;
+}
+

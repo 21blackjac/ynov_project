@@ -1,0 +1,114 @@
+const dotenv = require('dotenv');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+
+const { db, testConnection } = require('./db');
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 4000;
+
+app.disable('x-powered-by');
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        scriptSrc: ["'self'"],
+        frameAncestors: ["'none'"],
+        formAction: ["'none'"],
+      }
+    },
+    xContentTypeOptions: 'nosniff',
+    xFrameOptions: 'DENY',
+    hsts: process.env.NODE_ENV === 'production'
+      ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+      : false
+  })
+);
+
+const corsOrigin = process.env.CORS_ORIGIN;
+app.use(
+  cors({
+    origin: corsOrigin
+      ? corsOrigin.split(',').map((o) => o.trim())
+      : '*',
+    credentials: !!corsOrigin,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+  })
+);
+app.use(express.json({ limit: '100kb' }));
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many requests, please try again later' }
+});
+app.use('/api', apiLimiter);
+
+// Health check route
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
+// Base API router
+const apiRouter = express.Router();
+
+// Simple status endpoint that also checks DB connectivity
+apiRouter.get('/status', async (req, res, next) => {
+  try {
+    const result = await db.raw('SELECT 1 AS db_ok');
+    const row = Array.isArray(result) ? result[0] : result[0];
+
+    res.json({
+      api: 'ok',
+      db: row && row[0] && row[0].db_ok === 1 ? 'ok' : 'unknown'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Feature routes
+const authRoutes = require('./routes/auth');
+const productRoutes = require('./routes/products');
+const userRoutes = require('./routes/users');
+const checkoutRoutes = require('./routes/checkout');
+const contactRoutes = require('./routes/contact');
+const orderRoutes = require('./routes/orders');
+const adminRoutes = require('./routes/admin');
+const paymentsRoutes = require('./routes/payments');
+
+apiRouter.use('/auth', authRoutes);
+apiRouter.use('/products', productRoutes);
+apiRouter.use('/users', userRoutes);
+apiRouter.use('/checkout', checkoutRoutes);
+apiRouter.use('/contact', contactRoutes);
+apiRouter.use('/orders', orderRoutes);
+apiRouter.use('/admin', adminRoutes);
+apiRouter.use('/payments', paymentsRoutes);
+
+app.use('/api', apiRouter);
+
+// Central error handler
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error(err);
+  const status = err.status || 500;
+  const isProd = process.env.NODE_ENV === 'production';
+  res.status(status).json({
+    message: isProd ? 'Internal server error' : err.message || 'Internal server error'
+  });
+});
+
+app.listen(PORT, async () => {
+  console.log(`Backend API listening on port ${PORT}`);
+  await testConnection();
+});

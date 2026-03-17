@@ -1,0 +1,261 @@
+import './App.css';
+import { type ReactNode } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { AdminProductsPage } from './pages/AdminProductsPage';
+import { CartProvider, useCart } from './context/CartContext';
+import { ProductListPage } from './pages/ProductListPage';
+import { ProductDetailPage } from './pages/ProductDetailPage';
+import { CartPage } from './pages/CartPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { ServicesPage } from './pages/ServicesPage';
+import { ContactPage } from './pages/ContactPage';
+import { AdminOrdersPage } from './pages/AdminOrdersPage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminLoginPage } from './pages/AdminLoginPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+
+function ProtectedAdminDashboardRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="centered">
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (!user || !user.is_admin) {
+    return <Navigate to="/admin/login" replace />;
+  }
+
+  return <AdminDashboardPage />;
+}
+
+function ProtectedAdminRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="centered">
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (!user || !user.is_admin) {
+    return <Navigate to="/admin/login" replace />;
+  }
+
+  return <AdminProductsPage />;
+}
+
+function ProtectedAdminOrdersRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="centered">
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (!user || !user.is_admin) {
+    return <Navigate to="/admin/login" replace />;
+  }
+
+  return <AdminOrdersPage />;
+}
+
+function ProtectedAdminUsersRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="centered">
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (!user || !user.is_admin) {
+    return <Navigate to="/admin/login" replace />;
+  }
+
+  return <AdminUsersPage />;
+}
+
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="centered">
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+}
+
+function AppHeader() {
+  const { user, logout } = useAuth();
+  const { totalQuantity } = useCart();
+  const { theme, setTheme } = useTheme();
+
+  return (
+    <header className="app-header">
+      <div className="brand">
+        <Link to="/">My Shop</Link>
+      </div>
+      <nav className="app-nav">
+        {!user?.is_admin && (
+          <>
+            <Link to="/" className="app-nav-link">
+              Store
+            </Link>
+            <Link to="/services" className="app-nav-link">
+              Services
+            </Link>
+            <Link to="/contact" className="app-nav-link">
+              Contact
+            </Link>
+            <Link to="/cart" className="app-nav-link">
+              Cart
+              {totalQuantity > 0 && (
+                <span className="cart-badge">{totalQuantity}</span>
+              )}
+            </Link>
+          </>
+        )}
+
+        {user?.is_admin && (
+          <>
+            <Link to="/admin/dashboard" className="app-nav-link">
+              Dashboard
+            </Link>
+            <Link to="/admin/products" className="app-nav-link">
+              Produits
+            </Link>
+            <Link to="/admin/orders" className="app-nav-link">
+              Commandes
+            </Link>
+            <Link to="/admin/users" className="app-nav-link">
+              Utilisateurs
+            </Link>
+          </>
+        )}
+      </nav>
+      <div className="app-header-right">
+        <div className="theme-toggle" role="group" aria-label="Theme">
+          <button
+            type="button"
+            className={`theme-btn ${theme === 'dark' ? 'active' : ''}`}
+            onClick={() => setTheme('dark')}
+            title="Dark mode"
+            aria-pressed={theme === 'dark'}
+            aria-label="Dark mode"
+          >
+            <svg className="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className={`theme-btn ${theme === 'light' ? 'active' : ''}`}
+            onClick={() => setTheme('light')}
+            title="Light mode"
+            aria-pressed={theme === 'light'}
+            aria-label="Light mode"
+          >
+            <svg className="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+        </div>
+        {user ? (
+          <>
+            <Link to="/profile" className="user-chip">
+              {user.name} {user.is_admin ? '(admin)' : ''}
+            </Link>
+            <button className="secondary-button" onClick={logout}>
+              Log out
+            </button>
+          </>
+        ) : (
+          <div className="app-auth-links">
+            <Link to="/login" className="app-nav-link">
+              Sign in
+            </Link>
+            <Link to="/register" className="app-nav-link" style={{ marginLeft: '10px' }}>
+              Register
+            </Link>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function App() {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <CartProvider>
+          <BrowserRouter>
+          <div className="app-shell">
+            <AppHeader />
+            <main className="app-main">
+              <Routes>
+                <Route path="/" element={<ProductListPage />} />
+                <Route path="/services" element={<ServicesPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/product/:id" element={<ProductDetailPage />} />
+                <Route path="/cart" element={<CartPage />} />
+                <Route path="/checkout" element={<CheckoutPage />} />
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute>
+                      <ProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/sso-callback" element={<AuthenticateWithRedirectCallback />} />
+                <Route path="/admin/login" element={<AdminLoginPage />} />
+                <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="/admin/dashboard" element={<ProtectedAdminDashboardRoute />} />
+                <Route path="/admin/products" element={<ProtectedAdminRoute />} />
+                <Route path="/admin/orders" element={<ProtectedAdminOrdersRoute />} />
+                <Route path="/admin/users" element={<ProtectedAdminUsersRoute />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </main>
+          </div>
+        </BrowserRouter>
+        </CartProvider>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}
+
+export default App;

@@ -1,0 +1,162 @@
+import { useState, useEffect } from 'react';
+import type { SubmitEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth as useClerkAuth } from '@clerk/react';
+import { useAuth } from '../context/AuthContext';
+import { SignUpButton } from '@clerk/react';
+
+export function RegisterPage() {
+  const { register, error, setSessionFromToken } = useAuth();
+  const { getToken, isSignedIn } = useClerkAuth();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const navigate = useNavigate();
+
+  const CLERK_OAUTH_RETURN_KEY = 'clerk_oauth_return';
+
+  useEffect(() => {
+    const syncClerkToApp = async () => {
+      if (!isSignedIn || syncing) return;
+      if (!sessionStorage.getItem(CLERK_OAUTH_RETURN_KEY)) return;
+
+      setSyncing(true);
+      sessionStorage.removeItem(CLERK_OAUTH_RETURN_KEY);
+
+      try {
+        const clerkToken = await getToken();
+        if (!clerkToken) {
+          setSyncing(false);
+          return;
+        }
+        const res = await fetch(
+          `${import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '')}/auth/clerk-login`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${clerkToken}`,
+            },
+          }
+        );
+        if (!res.ok) {
+          setSyncing(false);
+          return;
+        }
+        const data = await res.json();
+        await setSessionFromToken(data.token);
+        navigate('/', { replace: true });
+      } catch {
+        setSyncing(false);
+      }
+    };
+    void syncClerkToApp();
+  }, [isSignedIn, getToken]);
+
+  // function handleSocialSignUp(strategy: 'oauth_google' | 'oauth_facebook') {
+  //   if (isSignedIn) {
+  //     navigate('/', { replace: true });
+  //     return;
+  //   }
+  //   if (!isLoaded || !signUp) return;
+  //   const callbackUrl = `${window.location.origin}/sso-callback`;
+  //   signUp
+  //     .authenticateWithRedirect({
+  //       strategy,
+  //       redirectUrl: callbackUrl,
+  //       redirectUrlComplete: '/',
+  //     })
+  //     .catch((err: unknown) => {
+  //       console.error('Social sign-up failed', err);
+  //     });
+  // }
+
+  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await register(name, email, password);
+      navigate('/login', { replace: true });
+    } catch {
+      // error already set in context
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="auth-container">
+      <div className="auth-card">
+        <h1 className="auth-title">Register</h1>
+        <div className="auth-divider">
+          <span>Continue with</span>
+        </div>
+        <div className="social-buttons">
+  <SignUpButton
+    mode="redirect"
+    forceRedirectUrl={window.location.origin + "/register"}
+    fallbackRedirectUrl="/register"
+  >
+    <button
+      type="button"
+      className="secondary-button social-button"
+      onClick={() =>
+        sessionStorage.setItem(CLERK_OAUTH_RETURN_KEY, "1")
+      }
+    >
+      Sign up with Google or Facebook
+    </button>
+  </SignUpButton>
+</div>
+        <form onSubmit={handleSubmit} className="form">
+          <label className="form-label">
+            Name
+            <input
+              type="text"
+              className="form-input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              minLength={2}
+            />
+          </label>
+          <label className="form-label">
+            Email
+            <input
+              type="email"
+              className="form-input"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
+          <label className="form-label">
+            Password
+            <input
+              type="password"
+              className="form-input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={6}
+            />
+          </label>
+          {error && <div className="form-error">{error}</div>}
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={submitting}
+          >
+            {submitting ? 'Creating account...' : 'Create account'}
+          </button>
+        </form>
+        <p className="auth-footer">
+          Already have an account? <Link to="/login">Log in</Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+

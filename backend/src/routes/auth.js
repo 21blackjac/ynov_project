@@ -1,0 +1,514 @@
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const { hashPassword, verifyPassword, shouldUpgradeHash } = require('../utils/password');
+const rateLimit = require('express-rate-limit');
+const crypto = require('crypto');
+const { db } = require('../db');
+const { requireAuth } = require('../middleware/auth');
+const { sendPasswordResetEmail } = require('../email');
+const { verifyToken, createClerkClient } = require('@clerk/backend');
+
+
+const router = express.Router();
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: 'Too many login attempts, please try again later'
+  }
+});
+
+const adminLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: 'Too many admin login attempts, please try again later'
+  }
+});
+
+function validateEmail(email) {
+  return typeof email === 'string' && email.length >= 5 && email.length <= 255 && email.includes('@');
+}
+
+function validatePassword(password) {
+  return typeof password === 'string' && password.length >= 6 && password.length <= 72;
+}
+
+function validateName(name) {
+  return typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 255;
+}
+
+router.post('/register', async (req, res, next) => {
+  try {
+    const { email, password, name } = req.body || {};
+
+    if (!validateEmail(email)) {
+      return res.status(400).json({ message: 'Invalid email' });
+    }
+    if (!validatePassword(password)) {
+      return res
+        .status(400)
+        .json({ message: 'Password must be at least 6 characters' });
+    }
+    if (!validateName(name)) {
+      return res.status(400).json({ message: 'Name is required' });
+    }
+
+    const existing = await db('users').where({ email }).first();
+    if (existing) {
+      return res.status(409).json({ message: 'Email is already registered' });
+    }
+
+    const password_hash = await hashPassword(password);
+
+    const [id] = await db('users').insert({
+      email,
+      password_hash,
+      name,
+      is_admin: 0
+    });
+
+    const user = await db('users')
+      .select('id', 'email', 'name', 'is_admin')
+      .where({ id })
+      .first();
+
+    const token = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        is_admin: !!user.is_admin
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.status(201).json({
+      user,
+      token
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/login', loginLimiter, async (req, res, next) => {
+  try {
+    const { email, password } = req.body || {};
+
+    if (!validateEmail(email) || !validatePassword(password)) {
+      return res.status(400).json({ message: 'Invalid email or password' });
+    }
+
+    const user = await db('users').where({ email }).first();
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    const ok = await verifyPassword(password, user.password_hash);
+    if (!ok) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    if (shouldUpgradeHash(user.password_hash)) {
+      const newHash = await hashPassword(password);
+      await db('users').where({ id: user.id }).update({ password_hash: newHash });
+    }
+
+    // Force admins to use the dedicated admin login endpoint.
+    if (user.is_admin) {
+      return res.status(403).json({ message: 'Invalid credentials' });
+    }
+
+    const token = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        is_admin: false
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        is_admin: false
+      },
+      token
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/forgot-password', async (req, res, next) => {
+  try {
+    const { email } = req.body || {};
+
+    if (!validateEmail(email)) {
+      // Do not reveal whether email exists
+      return res
+        .status(200)
+        .json({ message: 'If an account exists for that email, a reset link has been sent.' });
+    }
+
+    const user = await db('users').where({ email }).first();
+    if (user) {
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const hashedToken = crypto
+        .createHash('sha256')
+        .update(rawToken)
+        .digest('hex');
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+      await db('users')
+        .where({ id: user.id })
+        .update({
+          password_reset_token: hashedToken,
+          password_reset_expires_at: expiresAt
+        });
+
+      const baseUrl = process.env.FRONTEND_BASE_URL || 'http://localhost:5173';
+      const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
+
+      try {
+        await sendPasswordResetEmail(user.email, resetUrl);
+      } catch (sendErr) {
+        console.error('Failed to send password reset email', sendErr);
+        // Do not leak email failures to client; still respond generically.
+      }
+
+      return res.status(200).json({
+        message: 'If an account exists for that email, a reset link has been sent.'
+      });
+    }
+
+    return res
+      .status(200)
+      .json({ message: 'If an account exists for that email, a reset link has been sent.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reset-password', async (req, res, next) => {
+  try {
+    const { token, password } = req.body || {};
+
+    if (typeof token !== 'string' || token.length > 500 || !validatePassword(password)) {
+      return res.status(400).json({ message: 'Invalid token or password' });
+    }
+
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    const user = await db('users')
+      .where('password_reset_token', hashedToken)
+      .andWhere('password_reset_expires_at', '>', new Date())
+      .first();
+
+    if (!user) {
+      return res.status(400).json({ message: 'Invalid or expired reset token' });
+    }
+
+    const password_hash = await hashPassword(password);
+
+    await db('users')
+      .where({ id: user.id })
+      .update({
+        password_hash,
+        password_reset_token: null,
+        password_reset_expires_at: null
+      });
+
+    return res.status(200).json({ message: 'Password has been reset successfully' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
+  try {
+    const { email, password } = req.body || {};
+
+    if (!validateEmail(email) || !validatePassword(password)) {
+      return res.status(400).json({ message: 'Invalid email or password' });
+    }
+
+    const user = await db('users').where({ email }).first();
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    const ok = await verifyPassword(password, user.password_hash);
+    if (!ok) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    if (shouldUpgradeHash(user.password_hash)) {
+      const newHash = await hashPassword(password);
+      await db('users').where({ id: user.id }).update({ password_hash: newHash });
+    }
+
+    if (!user.is_admin) {
+      console.warn('Admin login rejected: non-admin user id=', user.id);
+      return res.status(403).json({ message: 'Admin access only' });
+    }
+
+    const token = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        is_admin: true
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        is_admin: true
+      },
+      token
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/me', requireAuth, async (req, res, next) => {
+  try {
+    const user = await db('users')
+      .select('id', 'email', 'name', 'is_admin')
+      .where({ id: req.user.id })
+      .first();
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Exchange a Clerk session for a local JWT + user record
+router.post('/clerk-login', loginLimiter, async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length)
+      : null;
+
+    if (!token) {
+      return res.status(401).json({ message: 'Missing Clerk session token' });
+    }
+
+    if (!process.env.CLERK_SECRET_KEY) {
+      return res.status(500).json({ message: 'Clerk secret key is not configured' });
+    }
+
+    // Verify Clerk session token
+    const claims = await verifyToken(token, {
+      secretKey: process.env.CLERK_SECRET_KEY,
+    });
+
+    if (!claims || !claims.sub) {
+      return res.status(401).json({ message: 'Invalid Clerk session token' });
+    }
+
+    const clerkId = claims.sub;
+
+    let email =
+      claims.email ||
+      (Array.isArray(claims.email_addresses) &&
+        claims.email_addresses[0]?.email_address) ||
+      null;
+
+    let name =
+      [claims.first_name, claims.last_name].filter(Boolean).join(' ') || null;
+
+    // If email missing from token, fetch user from Clerk
+    if (!email) {
+      const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+      const clerkUser = await clerk.users.getUser(clerkId);
+
+      const primaryEmail = clerkUser.emailAddresses?.find(
+        (e) => e.id === clerkUser.primaryEmailAddressId
+      );
+
+      // 🔒 Ensure email is verified
+      if (!primaryEmail || primaryEmail.verification?.status !== 'verified') {
+        return res.status(400).json({ message: 'Email must be verified with provider' });
+      }
+
+      email = primaryEmail.emailAddress;
+
+      if (!name && (clerkUser.firstName || clerkUser.lastName)) {
+        name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ');
+      }
+    }
+
+    if (!email) {
+      return res.status(400).json({ message: 'Clerk token does not contain an email' });
+    }
+
+    email = email.toLowerCase();
+    if (!name) name = email.split('@')[0];
+
+    let user = null;
+
+    // 1️⃣ First try matching by Clerk ID
+    user = await db('users').where({ clerk_id: clerkId }).first();
+
+    // 2️⃣ If no Clerk link, check email
+    if (!user) {
+      const emailUser = await db('users')
+        .whereRaw('LOWER(email) = ?', [email])
+        .first();
+
+      if (emailUser) {
+        // 🔒 Prevent account takeover if account already exists with password login
+        if (emailUser.clerk_id && emailUser.clerk_id !== clerkId) {
+          return res.status(403).json({
+            message: 'Account already linked to another identity provider',
+          });
+        }
+
+        // Link Clerk account safely
+        await db('users')
+          .where({ id: emailUser.id })
+          .update({ clerk_id: clerkId });
+
+        user = await db('users')
+          .select('id', 'email', 'name', 'is_admin')
+          .where({ id: emailUser.id })
+          .first();
+      }
+    }
+
+    // 3️⃣ Create user if none exists
+    if (!user) {
+      const [id] = await db('users').insert({
+        email,
+        clerk_id: clerkId,
+        password_hash: await hashPassword(
+          crypto.randomBytes(32).toString('hex')
+        ),
+        name,
+        is_admin: 0,
+      });
+
+      user = await db('users')
+        .select('id', 'email', 'name', 'is_admin')
+        .where({ id })
+        .first();
+    }
+
+    // 🔒 Safer JWT
+    const appToken = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        is_admin: !!user.is_admin,
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: '7d',
+        issuer: 'ecommerce-app',
+      }
+    );
+
+    return res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        is_admin: !!user.is_admin,
+      },
+      token: appToken,
+      clerkToken: token,
+    });
+
+  } catch (err) {
+    // Better token verification handling
+    if (err?.name === 'TokenVerificationError') {
+      return res.status(401).json({ message: 'Invalid Clerk session token' });
+    }
+
+    return next(err);
+  }
+});
+
+router.put('/me', requireAuth, async (req, res, next) => {
+  try {
+    const { name, currentPassword, newPassword } = req.body || {};
+
+    if (name != null && !validateName(name)) {
+      return res.status(400).json({ message: 'Name must be at least 2 characters' });
+    }
+
+    if (newPassword != null) {
+      if (!validatePassword(newPassword)) {
+        return res
+          .status(400)
+          .json({ message: 'New password must be at least 6 characters' });
+      }
+      if (!currentPassword) {
+        return res
+          .status(400)
+          .json({ message: 'Current password is required to change password' });
+      }
+    }
+
+    const user = await db('users').where({ id: req.user.id }).first();
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const updates = {};
+
+    if (typeof name === 'string' && validateName(name)) {
+      updates.name = name.trim();
+    }
+
+    if (newPassword != null) {
+      const ok = await verifyPassword(currentPassword, user.password_hash);
+      if (!ok) {
+        return res.status(401).json({ message: 'Current password is incorrect' });
+      }
+      updates.password_hash = await hashPassword(newPassword);
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: 'No valid fields to update' });
+    }
+
+    await db('users').where({ id: req.user.id }).update(updates);
+
+    const updatedUser = await db('users')
+      .select('id', 'email', 'name', 'is_admin')
+      .where({ id: req.user.id })
+      .first();
+
+    res.json({ user: updatedUser });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
