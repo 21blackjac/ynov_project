@@ -12,6 +12,13 @@ dist
 dist-ssr
 build
 
+# Vite cache
+.vite
+**/.vite
+
+# Docker local overrides
+docker-compose.override.yml
+
 # Logs and debug
 *.log
 npm-debug.log*
