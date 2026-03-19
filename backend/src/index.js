@@ -31,6 +31,12 @@ app.use(
   })
 );
 
+// Enable legacy XSS filter header explicitly when requested by deployment policy.
+app.use((req, res, next) => {
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  next();
+});
+
 const corsOrigin = process.env.CORS_ORIGIN;
 app.use(
   cors({
