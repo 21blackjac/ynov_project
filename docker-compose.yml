@@ -27,8 +27,10 @@ services:
       MYSQL_PASSWORD:
       MYSQL_DATABASE: ecommerce
       PORT: 4000
-      CORS_ORIGIN: http://localhost
-      FRONTEND_BASE_URL: http://localhost
+      # Allow your public domain(s) for browser CORS
+      CORS_ORIGIN: http://ytechmaroc.duckdns.org,https://ytechmaroc.duckdns.org
+      FRONTEND_BASE_URL: http://ytechmaroc.duckdns.org
+      BACKEND_BASE_URL: http://ytechmaroc.duckdns.org
     ports:
       - "4000:4000"
 
