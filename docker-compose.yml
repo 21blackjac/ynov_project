@@ -1,11 +1,9 @@
-version: "3.8"
-
 services:
   db:
     image: mysql:8.0
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD:
+      MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: ecommerce
     ports:
       - "3306:3306"
@@ -24,7 +22,7 @@ services:
       MYSQL_HOST: db
       MYSQL_PORT: 3306
       MYSQL_USER: root
-      MYSQL_PASSWORD:
+      MYSQL_PASSWORD: root
       MYSQL_DATABASE: ecommerce
       PORT: 4000
       # Allow your public domain(s) for browser CORS
