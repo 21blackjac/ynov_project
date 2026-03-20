@@ -31,6 +31,11 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        # Loaded from project-root .env (same folder as this file) for `docker compose build`
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY}
+        VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY}
     restart: unless-stopped
     depends_on:
       - backend
