@@ -9,27 +9,53 @@ const MAX_EMAIL = 255;
 const MAX_ADDRESS = 1024;
 const MAX_ITEMS = 100;
 const MAX_QUANTITY = 9999;
+const MIN_NAME = 2;
+const MIN_ADDRESS = 5;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/;
+const DANGEROUS_CHARS_REGEX = /[<>"'`]/;
+
+function normalizeText(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim();
+}
 
 function validateCheckoutPayload(body) {
   const errors = [];
 
-  const nameRaw =
-    typeof body.name === 'string' ? body.name.trim() : '';
-  if (nameRaw.length < 2) errors.push('Name is required');
+  const nameRaw = normalizeText(body.name);
+  if (nameRaw.length < MIN_NAME) errors.push('Name is required');
   else if (nameRaw.length > MAX_NAME) errors.push('Name is too long');
-  const name = nameRaw.length >= 2 && nameRaw.length <= MAX_NAME ? nameRaw : null;
+  else if (DANGEROUS_CHARS_REGEX.test(nameRaw)) errors.push('Name contains forbidden characters');
+  else if (!NAME_REGEX.test(nameRaw)) errors.push('Name must contain letters only');
+  const name = (
+    nameRaw.length >= MIN_NAME &&
+    nameRaw.length <= MAX_NAME &&
+    !DANGEROUS_CHARS_REGEX.test(nameRaw) &&
+    NAME_REGEX.test(nameRaw)
+  ) ? nameRaw : null;
 
-  const emailRaw =
-    typeof body.email === 'string' ? body.email.trim() : '';
-  if (emailRaw.length < 5 || !emailRaw.includes('@')) errors.push('Valid email is required');
+  const emailRaw = normalizeText(body.email);
+  if (emailRaw.length < 5 || !EMAIL_REGEX.test(emailRaw)) errors.push('Valid email is required');
   else if (emailRaw.length > MAX_EMAIL) errors.push('Email is too long');
-  const email = emailRaw.length >= 5 && emailRaw.length <= MAX_EMAIL && emailRaw.includes('@') ? emailRaw : null;
+  else if (DANGEROUS_CHARS_REGEX.test(emailRaw)) errors.push('Email contains forbidden characters');
+  const email = (
+    emailRaw.length >= 5 &&
+    emailRaw.length <= MAX_EMAIL &&
+    EMAIL_REGEX.test(emailRaw) &&
+    !DANGEROUS_CHARS_REGEX.test(emailRaw)
+  ) ? emailRaw.toLowerCase() : null;
 
-  const addressRaw =
-    typeof body.address === 'string' ? body.address.trim() : '';
-  if (addressRaw.length < 5) errors.push('Shipping address is required');
+  const addressRaw = normalizeText(body.address);
+  if (addressRaw.length < MIN_ADDRESS) errors.push('Shipping address is required');
   else if (addressRaw.length > MAX_ADDRESS) errors.push('Shipping address is too long');
-  const address = addressRaw.length >= 5 && addressRaw.length <= MAX_ADDRESS ? addressRaw : null;
+  else if (DANGEROUS_CHARS_REGEX.test(addressRaw)) errors.push('Shipping address contains forbidden characters');
+  const address = (
+    addressRaw.length >= MIN_ADDRESS &&
+    addressRaw.length <= MAX_ADDRESS &&
+    !DANGEROUS_CHARS_REGEX.test(addressRaw)
+  ) ? addressRaw : null;
 
   const items = Array.isArray(body.items) ? body.items : [];
   if (!items.length) {

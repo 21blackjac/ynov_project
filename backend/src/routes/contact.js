@@ -6,27 +6,50 @@ const router = express.Router();
 const MAX_NAME = 255;
 const MAX_EMAIL = 255;
 const MAX_MESSAGE = 50000;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/;
+const DANGEROUS_CHARS_REGEX = /[<>"'`]/;
+
+function normalizeText(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim();
+}
 
 function validateContact(body) {
   const errors = [];
 
-  const nameRaw =
-    typeof body.name === 'string' ? body.name.trim() : '';
+  const nameRaw = normalizeText(body.name);
   if (nameRaw.length < 2) errors.push('Name must be at least 2 characters');
   else if (nameRaw.length > MAX_NAME) errors.push('Name is too long');
-  const name = nameRaw.length >= 2 && nameRaw.length <= MAX_NAME ? nameRaw : null;
+  else if (DANGEROUS_CHARS_REGEX.test(nameRaw)) errors.push('Name contains forbidden characters');
+  else if (!NAME_REGEX.test(nameRaw)) errors.push('Name must contain letters only');
+  const name = (
+    nameRaw.length >= 2 &&
+    nameRaw.length <= MAX_NAME &&
+    !DANGEROUS_CHARS_REGEX.test(nameRaw) &&
+    NAME_REGEX.test(nameRaw)
+  ) ? nameRaw : null;
 
-  const emailRaw =
-    typeof body.email === 'string' ? body.email.trim() : '';
-  if (emailRaw.length < 5 || !emailRaw.includes('@')) errors.push('Valid email is required');
+  const emailRaw = normalizeText(body.email).toLowerCase();
+  if (emailRaw.length < 5 || !EMAIL_REGEX.test(emailRaw)) errors.push('Valid email is required');
   else if (emailRaw.length > MAX_EMAIL) errors.push('Email is too long');
-  const email = emailRaw.length >= 5 && emailRaw.length <= MAX_EMAIL && emailRaw.includes('@') ? emailRaw : null;
+  else if (DANGEROUS_CHARS_REGEX.test(emailRaw)) errors.push('Email contains forbidden characters');
+  const email = (
+    emailRaw.length >= 5 &&
+    emailRaw.length <= MAX_EMAIL &&
+    EMAIL_REGEX.test(emailRaw) &&
+    !DANGEROUS_CHARS_REGEX.test(emailRaw)
+  ) ? emailRaw : null;
 
-  const messageRaw =
-    typeof body.message === 'string' ? body.message.trim() : '';
+  const messageRaw = normalizeText(body.message);
   if (messageRaw.length < 10) errors.push('Message must be at least 10 characters');
   else if (messageRaw.length > MAX_MESSAGE) errors.push('Message is too long');
-  const message = messageRaw.length >= 10 && messageRaw.length <= MAX_MESSAGE ? messageRaw : null;
+  else if (DANGEROUS_CHARS_REGEX.test(messageRaw)) errors.push('Message contains forbidden characters');
+  const message = (
+    messageRaw.length >= 10 &&
+    messageRaw.length <= MAX_MESSAGE &&
+    !DANGEROUS_CHARS_REGEX.test(messageRaw)
+  ) ? messageRaw : null;
 
   return {
     errors,

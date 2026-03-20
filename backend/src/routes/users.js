@@ -7,9 +7,15 @@ const { escapeLike } = require('../utils/escapeLike');
 const router = express.Router();
 
 const PUBLIC_FIELDS = ['id', 'email', 'name', 'is_admin', 'created_at'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+
+function normalizeEmail(email) {
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
 
 function validateEmail(email) {
-  return typeof email === 'string' && email.length >= 5 && email.length <= 255 && email.includes('@');
+  const normalized = normalizeEmail(email);
+  return normalized.length >= 5 && normalized.length <= 255 && EMAIL_REGEX.test(normalized);
 }
 
 function validatePassword(password) {
@@ -17,7 +23,10 @@ function validatePassword(password) {
 }
 
 function validateName(name) {
-  return typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 255;
+  if (typeof name !== 'string') return false;
+  const normalized = name.trim();
+  if (normalized.length < 2 || normalized.length > 255) return false;
+  return /[A-Za-z]/.test(normalized);
 }
 
 router.get('/', requireAuth, requireAdmin, async (req, res, next) => {
@@ -117,8 +126,10 @@ router.get('/:id', requireAuth, requireAdmin, async (req, res, next) => {
 router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const { email, password, name, is_admin } = req.body || {};
+    const normalizedEmail = normalizeEmail(email);
+    const normalizedName = typeof name === 'string' ? name.trim() : name;
 
-    if (!validateEmail(email)) {
+    if (!validateEmail(normalizedEmail)) {
       return res.status(400).json({ message: 'Invalid email' });
     }
     if (!validatePassword(password)) {
@@ -126,11 +137,11 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
         .status(400)
         .json({ message: 'Password must be at least 6 characters' });
     }
-    if (!validateName(name)) {
+    if (!validateName(normalizedName)) {
       return res.status(400).json({ message: 'Name must be at least 2 characters' });
     }
 
-    const existing = await db('users').where({ email }).first();
+    const existing = await db('users').where({ email: normalizedEmail }).first();
     if (existing) {
       return res.status(409).json({ message: 'Email is already registered' });
     }
@@ -138,9 +149,9 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
     const password_hash = await hashPassword(password);
 
     const [id] = await db('users').insert({
-      email: email.trim(),
+      email: normalizedEmail,
       password_hash,
-      name: name.trim(),
+      name: normalizedName,
       is_admin: is_admin ? 1 : 0
     });
 
@@ -176,14 +187,15 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     }
 
     if (email != null) {
-      if (!validateEmail(email)) {
+      const normalizedEmail = normalizeEmail(email);
+      if (!validateEmail(normalizedEmail)) {
         return res.status(400).json({ message: 'Invalid email' });
       }
-      const duplicate = await db('users').where({ email: email.trim() }).first();
+      const duplicate = await db('users').where({ email: normalizedEmail }).first();
       if (duplicate && duplicate.id !== id) {
         return res.status(409).json({ message: 'Email is already in use' });
       }
-      updates.email = email.trim();
+      updates.email = normalizedEmail;
     }
 
     if (typeof is_admin === 'boolean') {

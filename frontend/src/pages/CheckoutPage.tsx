@@ -6,6 +6,35 @@ import { submitCheckout } from '../api/checkout';
 import { createPaymentIntent } from '../api/payments';
 import { useCart } from '../context/CartContext';
 
+const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+const DANGEROUS_CHARS_REGEX = /[<>"'`]/;
+
+function normalizeText(value: string) {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+function validateCheckoutInput(name: string, email: string, address: string): string | null {
+  const safeName = normalizeText(name);
+  const safeEmail = normalizeText(email);
+  const safeAddress = normalizeText(address);
+
+  if (safeName.length < 2) return 'Full name is required';
+  if (safeName.length > 255) return 'Full name is too long';
+  if (DANGEROUS_CHARS_REGEX.test(safeName)) return 'Full name contains forbidden characters';
+  if (!NAME_REGEX.test(safeName)) return 'Full name must contain letters only';
+
+  if (safeEmail.length < 5 || !EMAIL_REGEX.test(safeEmail)) return 'Valid email is required';
+  if (safeEmail.length > 255) return 'Email is too long';
+  if (DANGEROUS_CHARS_REGEX.test(safeEmail)) return 'Email contains forbidden characters';
+
+  if (safeAddress.length < 5) return 'Shipping address is required';
+  if (safeAddress.length > 1024) return 'Shipping address is too long';
+  if (DANGEROUS_CHARS_REGEX.test(safeAddress)) return 'Shipping address contains forbidden characters';
+
+  return null;
+}
+
 export function CheckoutPage() {
   const { items, totalAmount, clearCart } = useCart();
   const navigate = useNavigate();
@@ -33,6 +62,16 @@ export function CheckoutPage() {
     e.preventDefault();
     if (!items.length || !stripe || !elements) return;
 
+    const inputError = validateCheckoutInput(name, email, address);
+    if (inputError) {
+      setError(inputError);
+      return;
+    }
+
+    const safeName = normalizeText(name);
+    const safeEmail = normalizeText(email).toLowerCase();
+    const safeAddress = normalizeText(address);
+
     setSubmitting(true);
     setError(null);
     try {
@@ -53,8 +92,8 @@ export function CheckoutPage() {
           payment_method: {
             card: cardElement,
             billing_details: {
-              name,
-              email,
+              name: safeName,
+              email: safeEmail,
             },
           },
         });
@@ -64,9 +103,9 @@ export function CheckoutPage() {
       }
 
       const res = await submitCheckout({
-        name,
-        email,
-        address,
+        name: safeName,
+        email: safeEmail,
+        address: safeAddress,
         items: items.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
@@ -119,6 +158,8 @@ export function CheckoutPage() {
                 className="form-input"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                minLength={2}
+                maxLength={255}
                 required
               />
             </label>
@@ -129,6 +170,7 @@ export function CheckoutPage() {
                 className="form-input"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                maxLength={255}
                 required
               />
             </label>
@@ -138,6 +180,8 @@ export function CheckoutPage() {
                 className="form-input"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
+                minLength={5}
+                maxLength={1024}
                 rows={3}
                 required
               />

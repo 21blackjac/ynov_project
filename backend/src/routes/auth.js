@@ -31,8 +31,26 @@ const adminLoginLimiter = rateLimit({
   }
 });
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/;
+const DANGEROUS_CHARS_REGEX = /[<>"'`]/;
+
+function normalizeText(value) {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
+function normalizeEmail(email) {
+  return normalizeText(email).toLowerCase();
+}
+
 function validateEmail(email) {
-  return typeof email === 'string' && email.length >= 5 && email.length <= 255 && email.includes('@');
+  const normalized = normalizeEmail(email);
+  return (
+    normalized.length >= 5 &&
+    normalized.length <= 255 &&
+    EMAIL_REGEX.test(normalized) &&
+    !DANGEROUS_CHARS_REGEX.test(normalized)
+  );
 }
 
 function validatePassword(password) {
@@ -40,14 +58,20 @@ function validatePassword(password) {
 }
 
 function validateName(name) {
-  return typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 255;
+  const normalized = normalizeText(name);
+  if (normalized.length < 2 || normalized.length > 255) return false;
+  if (DANGEROUS_CHARS_REGEX.test(normalized)) return false;
+  // Reject names that are only numbers/symbols (e.g. "728638271")
+  return NAME_REGEX.test(normalized);
 }
 
 router.post('/register', async (req, res, next) => {
   try {
     const { email, password, name } = req.body || {};
+    const normalizedEmail = normalizeEmail(email);
+    const normalizedName = normalizeText(name);
 
-    if (!validateEmail(email)) {
+    if (!validateEmail(normalizedEmail)) {
       return res.status(400).json({ message: 'Invalid email' });
     }
     if (!validatePassword(password)) {
@@ -55,11 +79,11 @@ router.post('/register', async (req, res, next) => {
         .status(400)
         .json({ message: 'Password must be at least 6 characters' });
     }
-    if (!validateName(name)) {
+    if (!validateName(normalizedName)) {
       return res.status(400).json({ message: 'Name is required' });
     }
 
-    const existing = await db('users').where({ email }).first();
+    const existing = await db('users').where({ email: normalizedEmail }).first();
     if (existing) {
       return res.status(409).json({ message: 'Email is already registered' });
     }
@@ -67,9 +91,9 @@ router.post('/register', async (req, res, next) => {
     const password_hash = await hashPassword(password);
 
     const [id] = await db('users').insert({
-      email,
+      email: normalizedEmail,
       password_hash,
-      name,
+      name: normalizedName,
       is_admin: 0
     });
 
@@ -100,12 +124,13 @@ router.post('/register', async (req, res, next) => {
 router.post('/login', loginLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!validateEmail(email) || !validatePassword(password)) {
+    if (!validateEmail(normalizedEmail) || !validatePassword(password)) {
       return res.status(400).json({ message: 'Invalid email or password' });
     }
 
-    const user = await db('users').where({ email }).first();
+    const user = await db('users').where({ email: normalizedEmail }).first();
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
@@ -152,15 +177,16 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 router.post('/forgot-password', async (req, res, next) => {
   try {
     const { email } = req.body || {};
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!validateEmail(email)) {
+    if (!validateEmail(normalizedEmail)) {
       // Do not reveal whether email exists
       return res
         .status(200)
         .json({ message: 'If an account exists for that email, a reset link has been sent.' });
     }
 
-    const user = await db('users').where({ email }).first();
+    const user = await db('users').where({ email: normalizedEmail }).first();
     if (user) {
       const rawToken = crypto.randomBytes(32).toString('hex');
       const hashedToken = crypto
@@ -240,12 +266,13 @@ router.post('/reset-password', async (req, res, next) => {
 router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!validateEmail(email) || !validatePassword(password)) {
+    if (!validateEmail(normalizedEmail) || !validatePassword(password)) {
       return res.status(400).json({ message: 'Invalid email or password' });
     }
 
-    const user = await db('users').where({ email }).first();
+    const user = await db('users').where({ email: normalizedEmail }).first();
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
@@ -483,7 +510,7 @@ router.put('/me', requireAuth, async (req, res, next) => {
     const updates = {};
 
     if (typeof name === 'string' && validateName(name)) {
-      updates.name = name.trim();
+      updates.name = normalizeText(name);
     }
 
     if (newPassword != null) {
