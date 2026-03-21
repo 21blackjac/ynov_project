@@ -90,6 +90,8 @@ chmod +x scripts/letsencrypt-renew.sh
 
 `certbot renew` ne renouvelle que lorsque c’est nécessaire ; le script recopie les PEM et redémarre **frontend**.
 
+**Serveur secondaire (PEM copiés depuis une autre machine)** : le volume Docker `certbot_etc` ne contient pas `/etc/letsencrypt/live/…` sur cette machine → le script **ne peut pas** recopier après `renew` (message explicite, plus d’erreur `cp`). Dans ce cas : renouveler sur le serveur où Certbot a été exécuté, **recopier** `fullchain.pem` / `privkey.pem` dans `./certs`, puis `docker compose restart frontend`. Ou lancer **une fois** `./scripts/letsencrypt-certonly.sh` sur ce serveur si le port 80 public y est OK.
+
 **Cron (exemple 2× / semaine) :**
 
 ```cron
