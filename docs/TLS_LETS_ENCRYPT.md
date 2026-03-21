@@ -1,0 +1,114 @@
+# Let’s Encrypt — procédure complète (HTTP-01)
+
+## Objectif
+
+Remplacer le certificat **auto-signé** par un certificat **Let’s Encrypt** pour que le navigateur affiche une connexion **sécurisée** (autorité reconnue).
+
+## Checklist avant de commencer
+
+| Étape | Détail |
+|--------|--------|
+| **DNS** | `ytechspace.duckdns.org` → enregistrement **A** vers l’**IP publique** du serveur (pas une IP locale). |
+| **Ports** | **80** et **443** ouverts (pare-feu VM + pare-feu cloud / box). Le **80** sert à la validation ACME. |
+| **Stack** | `frontend` tourne avec `nginx/default.conf` actuel (port 80 = challenge + redirection HTTPS). |
+
+## Étape 1 — Préparer les dossiers et démarrer nginx
+
+Sur le **serveur Linux** (VM), à la racine du projet :
+
+```bash
+cd /chemin/vers/ynov_project
+mkdir -p acme-webroot certs
+```
+
+**Première installation sans certificats :** nginx refuse de démarrer s’il n’y a pas de PEM dans `./certs`. Générez un jeu temporaire (auto-signé) puis remplacez par Let’s Encrypt :
+
+```bash
+chmod +x scripts/gen-selfsigned-cert-ytechspace.sh   # si besoin
+./scripts/gen-selfsigned-cert-ytechspace.sh            # crée ./certs/fullchain.pem et privkey.pem
+```
+
+Puis :
+
+```bash
+docker compose up -d
+```
+
+Vérifiez depuis l’extérieur : `http://ytechspace.duckdns.org/.well-known/acme-challenge/` peut répondre 404 (normal sans fichier) ; l’important est que le **port 80** atteigne bien **nginx** (pas un autre service).
+
+## Étape 2 — Émettre le certificat (recommandé : Docker Certbot)
+
+Les scripts utilisent le service `certbot` du `docker-compose.yml` (profil **`tls`**).
+
+```bash
+chmod +x scripts/letsencrypt-certonly.sh
+export LE_EMAIL="votre@email.com"    # utilisé par Let’s Encrypt (alertes d’expiration)
+# optionnel : export LE_DOMAIN="ytechspace.duckdns.org"
+./scripts/letsencrypt-certonly.sh
+```
+
+Le script enchaîne : `certbot certonly --webroot` → copie de `fullchain.pem` / `privkey.pem` dans **`./certs`** → `docker compose restart frontend`.
+
+### Commande manuelle équivalente
+
+```bash
+docker compose --profile tls run --rm certbot certonly \
+  --webroot -w /var/www/certbot \
+  -d ytechspace.duckdns.org \
+  --email votre@email.com \
+  --agree-tos \
+  --no-eff-email \
+  --non-interactive
+
+docker compose --profile tls run --rm --entrypoint sh certbot -c \
+  "cp /etc/letsencrypt/live/ytechspace.duckdns.org/fullchain.pem /nginx-certs/ && \
+   cp /etc/letsencrypt/live/ytechspace.duckdns.org/privkey.pem /nginx-certs/"
+
+docker compose restart frontend
+```
+
+## Étape 3 — Vérifier
+
+Ouvrir **`https://ytechspace.duckdns.org`** : plus d’avertissement lié au certificat (sauf cache HSTS / ancien cert — essayer navigation privée).
+
+## Renouvellement (~90 jours)
+
+```bash
+chmod +x scripts/letsencrypt-renew.sh
+./scripts/letsencrypt-renew.sh
+```
+
+`certbot renew` ne renouvelle que lorsque c’est nécessaire ; le script recopie les PEM et redémarre **frontend**.
+
+**Cron (exemple 2× / semaine) :**
+
+```cron
+0 3 * * 1,4 cd /chemin/vers/ynov_project && ./scripts/letsencrypt-renew.sh >> /var/log/letsencrypt-renew.log 2>&1
+```
+
+## Alternative : Certbot installé sur l’hôte (sans image Docker)
+
+```bash
+sudo apt update && sudo apt install -y certbot
+sudo certbot certonly --webroot \
+  -w "$(pwd)/acme-webroot" \
+  -d ytechspace.duckdns.org \
+  --email votre@email.com \
+  --agree-tos
+
+sudo cp /etc/letsencrypt/live/ytechspace.duckdns.org/fullchain.pem ./certs/fullchain.pem
+sudo cp /etc/letsencrypt/live/ytechspace.duckdns.org/privkey.pem ./certs/privkey.pem
+sudo chown "$USER:$USER" ./certs/*.pem   # si besoin
+docker compose restart frontend
+```
+
+Pour le renouvellement : `sudo certbot renew` puis les deux `cp` + `docker compose restart frontend`.
+
+## Si le port 80 n’est pas disponible
+
+Utiliser le défi **DNS-01** (ex. plugin **DuckDNS** pour Certbot) : pas besoin du 80, configuration plus longue (token API DuckDNS).
+
+## Rappel
+
+- **Auto-signé** : chiffrement OK, navigateur **non sécurisé**.
+- **Let’s Encrypt** : même fichiers `fullchain.pem` / `privkey.pem` dans **`./certs`**, mais signés par une CA reconnue.

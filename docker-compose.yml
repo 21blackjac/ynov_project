@@ -40,11 +40,27 @@ services:
     depends_on:
       - backend
     ports:
+      - "80:80"
       - "443:443"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./certs:/etc/nginx/certs:ro
+      # Dossier pour la validation Let's Encrypt (certbot --webroot)
+      - ./acme-webroot:/var/www/certbot:rw
+
+  # One-shot / renewal: docker compose --profile tls run --rm certbot ...
+  # See docs/TLS_LETS_ENCRYPT.md and scripts/letsencrypt-*.sh
+  certbot:
+    profiles: ["tls"]
+    image: certbot/certbot:latest
+    volumes:
+      - ./acme-webroot:/var/www/certbot
+      - ./certs:/nginx-certs
+      - certbot_etc:/etc/letsencrypt
+      - certbot_lib:/var/lib/letsencrypt
 
 volumes:
   db_data:
+  certbot_etc:
+  certbot_lib:
 

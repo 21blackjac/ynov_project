@@ -35,3 +35,6 @@ yarn-error.log*
 
 # TLS certificates (local mount for nginx)
 certs/
+
+# Let's Encrypt HTTP-01 webroot (challenges)
+acme-webroot/

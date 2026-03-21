@@ -305,6 +305,8 @@ npm start
 
 Use a process manager (e.g. PM2) and HTTPS in production. Set `NODE_ENV=production`, restrict `CORS_ORIGIN`, and use strong `JWT_SECRET` and DB credentials.
 
+**Docker + nginx + Let’s Encrypt** (e.g. `ytechspace.duckdns.org`): full steps in **[docs/TLS_LETS_ENCRYPT.md](docs/TLS_LETS_ENCRYPT.md)** — open **80/443**, DNS **A** to the server, `mkdir -p acme-webroot certs`, run `./scripts/gen-selfsigned-cert-ytechspace.sh` once if nginx needs placeholder certs, `docker compose up -d`, then `export LE_EMAIL=...` and `./scripts/letsencrypt-certonly.sh`. Renewal: `./scripts/letsencrypt-renew.sh`.
+
 ---
 
 ## License
