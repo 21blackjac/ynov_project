@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { submitCheckout } from '../api/checkout';
 import { createPaymentIntent } from '../api/payments';
 import { useCart } from '../context/CartContext';
+import { useTheme } from '../context/ThemeContext';
 
 const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
@@ -40,6 +41,36 @@ export function CheckoutPage() {
   const navigate = useNavigate();
   const stripe = useStripe();
   const elements = useElements();
+  const { theme } = useTheme();
+
+  /** Stripe CardElement renders in an iframe — CSS from the app does not apply; set colors per theme. */
+  const cardElementOptions = useMemo(
+    () => ({
+      hidePostalCode: true,
+      style: {
+        base: {
+          fontSize: '16px',
+          color: theme === 'dark' ? '#f1f5f9' : '#0f172a',
+          fontFamily:
+            'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          fontSmoothing: 'antialiased' as const,
+          '::placeholder': {
+            color: theme === 'dark' ? '#94a3b8' : '#64748b',
+          },
+          iconColor: theme === 'dark' ? '#cbd5e1' : '#64748b',
+        },
+        invalid: {
+          color: theme === 'dark' ? '#fca5a5' : '#b91c1c',
+          iconColor: theme === 'dark' ? '#f87171' : '#b91c1c',
+        },
+        complete: {
+          color: theme === 'dark' ? '#bbf7d0' : '#15803d',
+          iconColor: theme === 'dark' ? '#86efac' : '#16a34a',
+        },
+      },
+    }),
+    [theme],
+  );
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -190,8 +221,8 @@ export function CheckoutPage() {
             <div className="checkout-section-title">Payment</div>
             <label className="form-label">
               Card details
-              <div className="form-input">
-                <CardElement options={{ hidePostalCode: true }} />
+              <div className="form-input stripe-card-element-wrap">
+                <CardElement options={cardElementOptions} />
               </div>
             </label>
           </div>
