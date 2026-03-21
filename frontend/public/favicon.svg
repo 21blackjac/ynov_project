@@ -1,12 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Ytechspace">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#6366f1"/>
-      <stop offset="100%" stop-color="#7c3aed"/>
+    <linearGradient id="bg" x1="8%" y1="0%" x2="92%" y2="100%">
+      <stop offset="0%" stop-color="#4338ca"/>
+      <stop offset="45%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#c026d3"/>
     </linearGradient>
+    <linearGradient id="shine" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bag" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fafafa"/>
+      <stop offset="100%" stop-color="#e4e4ff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="28%" cy="22%" r="60%">
+      <stop offset="0%" stop-color="#f0abfc" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="32" height="32" rx="8" fill="url(#bg)"/>
-  <!-- Shopping bag (reads clearly at 1632px) -->
-  <path fill="#ffffff" fill-opacity="0.95" d="M9 13h14v13H9V13zm2.5-2.5a4.5 4.5 0 0 1 9 0h-1.8a2.7 2.7 0 0 0-5.4 0h-1.8z"/>
-  <rect x="11" y="18" width="10" height="1.8" rx="0.9" fill="#c4b5fd" fill-opacity="0.9"/>
+  <rect width="32" height="32" rx="9" fill="url(#bg)"/>
+  <rect width="32" height="32" rx="9" fill="url(#shine)"/>
+  <ellipse cx="10.5" cy="8.5" rx="10" ry="8" fill="url(#glow)"/>
+  <!-- Bag depth -->
+  <path fill="#1e1b4b" fill-opacity="0.32" d="M9.3 13.4h13.4v12.6H9.3V13.4zm2.4-2.6a4.6 4.6 0 0 1 8.6 0h-1.7a2.9 2.9 0 0 0-5.2 0h-1.7z" transform="translate(0.4 0.45)"/>
+  <path fill="url(#bag)" d="M9 13h14v13H9V13zm2.5-2.5a4.5 4.5 0 0 1 9 0h-1.75a2.75 2.75 0 0 0-5.5 0H11.5z"/>
+  <path fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="0.85" stroke-linecap="round" d="M13.2 10.5a2.8 2.8 0 0 1 5.6 0"/>
+  <rect x="11" y="18.2" width="10" height="2" rx="1" fill="#a78bfa" fill-opacity="0.85"/>
+  <!-- Accent dot -->
+  <circle cx="24" cy="8" r="1.35" fill="#fde047"/>
+  <circle cx="24" cy="8" r="0.5" fill="#fef9c3"/>
 </svg>
