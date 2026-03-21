@@ -73,6 +73,14 @@ docker compose restart frontend
 
 Ouvrir **`https://ytechspace.duckdns.org`** : plus d’avertissement lié au certificat (sauf cache HSTS / ancien cert — essayer navigation privée).
 
+### Tester le fichier `ping` (souvent mal compris sur mobile)
+
+- **Nom de domaine exact** : **`ytechspace`**`.duckdns.org` (avec un **`y`** au début).
+- Le site envoie **HSTS** : Chrome peut **forcer HTTPS** même si tu tapes `http://`. Avant la mise à jour nginx, l’URL `https://…/.well-known/acme-challenge/ping` tombait dans la SPA (page boutique) au lieu du texte `ok`. La config sert maintenant aussi ce chemin en **443**.
+- **Let’s Encrypt** valide en **`http://` sur le port 80** ; ce n’est pas le même chemin que le navigateur mobile peut afficher après upgrade HTTPS.
+
+Pour forcer du HTTP pur depuis un PC : `curl -sS http://ytechspace.duckdns.org/.well-known/acme-challenge/ping`
+
 ## Renouvellement (~90 jours)
 
 ```bash
