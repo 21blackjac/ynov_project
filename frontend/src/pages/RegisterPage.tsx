@@ -5,6 +5,7 @@ import { useAuth as useClerkAuth } from '@clerk/react';
 import { useAuth } from '../context/AuthContext';
 import { SignUpButton } from '@clerk/react';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
+import { useI18n } from '../context/I18nContext';
 
 export function RegisterPage() {
   const { register, error, setSessionFromToken } = useAuth();
@@ -15,6 +16,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   const CLERK_OAUTH_RETURN_KEY = 'clerk_oauth_return';
 
@@ -90,9 +92,9 @@ export function RegisterPage() {
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <h1 className="auth-title">Register</h1>
+        <h1 className="auth-title">{t('auth.register.title')}</h1>
         <div className="auth-divider">
-          <span>Continue with</span>
+          <span>{t('auth.continueWith')}</span>
         </div>
         <div className="social-buttons">
   <SignUpButton
@@ -107,13 +109,13 @@ export function RegisterPage() {
         sessionStorage.setItem(CLERK_OAUTH_RETURN_KEY, "1")
       }
     >
-      Sign up with Google or Facebook
+      {t('auth.socialSignUp')}
     </button>
   </SignUpButton>
 </div>
         <form onSubmit={handleSubmit} className="form">
           <label className="form-label">
-            Name
+            {t('auth.name')}
             <input
               type="text"
               className="form-input"
@@ -124,7 +126,7 @@ export function RegisterPage() {
             />
           </label>
           <label className="form-label">
-            Email
+            {t('auth.email')}
             <input
               type="email"
               className="form-input"
@@ -134,7 +136,7 @@ export function RegisterPage() {
             />
           </label>
           <label className="form-label">
-            Password
+            {t('auth.password')}
             <input
               type="password"
               className="form-input"
@@ -152,11 +154,11 @@ export function RegisterPage() {
             className="primary-button"
             disabled={submitting}
           >
-            {submitting ? 'Creating account...' : 'Create account'}
+            {submitting ? t('auth.creatingAccount') : t('auth.createAccount')}
           </button>
         </form>
         <p className="auth-footer">
-          Already have an account? <Link to="/login">Log in</Link>
+          {t('auth.haveAccount')} <Link to="/login">{t('auth.logInFooter')}</Link>
         </p>
       </div>
     </div>

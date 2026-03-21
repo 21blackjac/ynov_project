@@ -5,6 +5,7 @@ import { useAuth as useClerkAuth } from '@clerk/react';
 import { SignInButton } from '@clerk/react';
 // import { useSignIn } from '@clerk/react/legacy';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 
 export function LoginPage() {
   const { login, error, setSessionFromToken } = useAuth();
@@ -18,6 +19,7 @@ export function LoginPage() {
   const location = useLocation();
   const from =
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/';
+  const { t } = useI18n();
 
   const CLERK_OAUTH_RETURN_KEY = 'clerk_oauth_return';
 
@@ -103,12 +105,12 @@ export function LoginPage() {
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <h1 className="auth-title">Sign in</h1>
+        <h1 className="auth-title">{t('auth.login.title')}</h1>
         <p className="auth-subtitle">
-          Sign in to your account to shop and manage your profile.
+          {t('auth.login.subtitle')}
         </p>
         <div className="auth-divider">
-          <span>Continue with</span>
+          <span>{t('auth.continueWith')}</span>
         </div>
         <div className="social-buttons">
 
@@ -124,14 +126,14 @@ export function LoginPage() {
         sessionStorage.setItem(CLERK_OAUTH_RETURN_KEY, "1")
       }
     >
-      Sign in with Google or Facebook
+      {t('auth.socialSignIn')}
     </button>
   </SignInButton>
 
 </div>
         <form onSubmit={handleSubmit} className="form">
           <label className="form-label">
-            Email
+            {t('auth.email')}
             <input
               type="email"
               className="form-input"
@@ -142,7 +144,7 @@ export function LoginPage() {
             />
           </label>
           <label className="form-label">
-            Password
+            {t('auth.password')}
             <input
               type="password"
               className="form-input"
@@ -159,16 +161,18 @@ export function LoginPage() {
             className="primary-button"
             disabled={submitting}
           >
-            {submitting ? 'Signing in...' : 'Sign in'}
+            {submitting ? t('auth.signingIn') : t('auth.signInSubmit')}
           </button>
         </form>
         <p className="auth-footer">
           <span>
-            Need an account? <Link to="/register">Register</Link>
+            {t('auth.registerPrompt')}{' '}
+            <Link to="/register">{t('nav.register')}</Link>
           </span>
           <br />
           <span>
-            Forgot your password? <Link to="/forgot-password">Reset it</Link>
+            {t('auth.forgotPrompt')}{' '}
+            <Link to="/forgot-password">{t('auth.resetLink')}</Link>
           </span>
         </p>
       </div>

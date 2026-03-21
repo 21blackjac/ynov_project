@@ -5,11 +5,21 @@
 export type PasswordStrengthResult = {
   score: 0 | 1 | 2 | 3 | 4;
   percent: number;
-  label: string;
-  suggestions: string[];
+  /** i18n key for `locales/messages.ts` */
+  labelKey: '' | 'pwd.label.weak' | 'pwd.label.fair' | 'pwd.label.good' | 'pwd.label.strong';
+  /** i18n keys for suggestion chips (max 3) */
+  suggestionKeys: PasswordSuggestionKey[];
 };
 
-const LABELS = ['', 'Weak', 'Fair', 'Good', 'Strong'] as const;
+/** Keys must exist in `locales/messages.ts` */
+export type PasswordSuggestionKey =
+  | 'pwd.suggest.atLeast8'
+  | 'pwd.suggest.use12'
+  | 'pwd.suggest.use16'
+  | 'pwd.suggest.lower'
+  | 'pwd.suggest.upper'
+  | 'pwd.suggest.digit'
+  | 'pwd.suggest.symbol';
 
 function analyzePassword(password: string) {
   const len = password.length;
@@ -17,28 +27,28 @@ function analyzePassword(password: string) {
   const hasUpper = /[A-Z]/.test(password);
   const hasDigit = /\d/.test(password);
   const hasSpecial = /[^A-Za-z0-9]/.test(password);
-  const suggestions: string[] = [];
+  const suggestions: PasswordSuggestionKey[] = [];
 
   let pts = 0;
 
   // Length (strict tiers)
   if (len >= 8) pts += 8;
-  else suggestions.push('At least 8 characters');
+  else suggestions.push('pwd.suggest.atLeast8');
   if (len >= 12) pts += 12;
-  else if (len >= 8) suggestions.push('Use 12+ characters');
+  else if (len >= 8) suggestions.push('pwd.suggest.use12');
   if (len >= 16) pts += 15;
-  else if (len >= 12) suggestions.push('Use 16+ characters for best score');
+  else if (len >= 12) suggestions.push('pwd.suggest.use16');
   if (len >= 20) pts += 5;
 
   // Character classes — all required for “Strong”
   if (hasLower) pts += 14;
-  else suggestions.push('Lowercase letter');
+  else suggestions.push('pwd.suggest.lower');
   if (hasUpper) pts += 14;
-  else suggestions.push('Uppercase letter');
+  else suggestions.push('pwd.suggest.upper');
   if (hasDigit) pts += 13;
-  else suggestions.push('A number');
+  else suggestions.push('pwd.suggest.digit');
   if (hasSpecial) pts += 19;
-  else suggestions.push('A symbol (!@#$…)');
+  else suggestions.push('pwd.suggest.symbol');
 
   const percent = Math.min(100, pts);
   const allClasses = hasLower && hasUpper && hasDigit && hasSpecial;
@@ -49,9 +59,24 @@ function analyzePassword(password: string) {
   return { percent, suggestions, strongReady };
 }
 
+function scoreToLabelKey(score: 1 | 2 | 3 | 4): PasswordStrengthResult['labelKey'] {
+  switch (score) {
+    case 1:
+      return 'pwd.label.weak';
+    case 2:
+      return 'pwd.label.fair';
+    case 3:
+      return 'pwd.label.good';
+    case 4:
+      return 'pwd.label.strong';
+    default:
+      return '';
+  }
+}
+
 export function evaluatePasswordStrength(password: string): PasswordStrengthResult {
   if (!password) {
-    return { score: 0, percent: 0, label: '', suggestions: [] };
+    return { score: 0, percent: 0, labelKey: '', suggestionKeys: [] };
   }
 
   const { percent, suggestions, strongReady } = analyzePassword(password);
@@ -70,7 +95,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthResu
   return {
     score,
     percent,
-    label: LABELS[score],
-    suggestions: suggestions.slice(0, 3),
+    labelKey: scoreToLabelKey(score),
+    suggestionKeys: suggestions.slice(0, 3),
   };
 }
