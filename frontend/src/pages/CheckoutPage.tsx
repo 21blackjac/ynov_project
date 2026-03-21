@@ -47,8 +47,6 @@ export function CheckoutPage() {
   const cardElementOptions = useMemo(
     () => ({
       hidePostalCode: true,
-      /** `default` = outline card icon — reads better on dark backgrounds than filled `solid`. */
-      iconStyle: (theme === 'dark' ? 'default' : 'solid') as 'default' | 'solid',
       style: {
         base: {
           fontSize: '16px',
@@ -57,10 +55,9 @@ export function CheckoutPage() {
             'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSmoothing: 'antialiased' as const,
           '::placeholder': {
-            color: theme === 'dark' ? '#a8b7d4' : '#64748b',
+            color: theme === 'dark' ? '#94a3b8' : '#64748b',
           },
-          /** Card brand / generic icon at the left — must be light on dark UI or it “disappears”. */
-          iconColor: theme === 'dark' ? '#e8edf7' : '#64748b',
+          iconColor: theme === 'dark' ? '#cbd5e1' : '#64748b',
         },
         invalid: {
           color: theme === 'dark' ? '#fca5a5' : '#b91c1c',
