@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth as useClerkAuth } from '@clerk/react';
 import { useAuth } from '../context/AuthContext';
 import { SignUpButton } from '@clerk/react';
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 
 export function RegisterPage() {
   const { register, error, setSessionFromToken } = useAuth();
@@ -141,7 +142,9 @@ export function RegisterPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
+              autoComplete="new-password"
             />
+            <PasswordStrengthMeter password={password} />
           </label>
           {error && <div className="form-error">{error}</div>}
           <button
