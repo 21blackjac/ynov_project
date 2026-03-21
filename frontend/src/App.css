@@ -1326,14 +1326,85 @@
   border-color: #93c5fd;
 }
 
-[data-theme="light"] .cart-card {
+/* Cart & checkout: base styles use dark panels; in light theme use white cards + readable text */
+[data-theme="light"] .cart-item {
   background: #ffffff;
-  border-color: #e2e8f0;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
-[data-theme="light"] .cart-item { border-bottom-color: #e2e8f0; }
-[data-theme="light"] .checkout-card {
+[data-theme="light"] .cart-item-title {
+  color: #0f172a;
+  font-weight: 600;
+}
+[data-theme="light"] .cart-item-price {
+  color: #64748b;
+}
+[data-theme="light"] .cart-item-sub {
+  color: #475569;
+}
+[data-theme="light"] .cart-item-line-total {
+  color: #0f172a;
+}
+[data-theme="light"] .cart-qty-label {
+  color: #475569;
+}
+[data-theme="light"] .cart-qty-input {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+[data-theme="light"] .cart-qty-pill {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+[data-theme="light"] .cart-summary,
+[data-theme="light"] .checkout-summary {
   background: #ffffff;
-  border-color: #e2e8f0;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.07);
+}
+[data-theme="light"] .cart-summary-title {
+  color: #0f172a;
+}
+[data-theme="light"] .cart-summary-row {
+  color: #64748b;
+}
+[data-theme="light"] .cart-summary-row span:last-child {
+  color: #334155;
+  font-weight: 500;
+}
+[data-theme="light"] .cart-summary-total {
+  color: #0f172a;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 0.75rem;
+  margin-top: 0.25rem;
+}
+[data-theme="light"] .checkout-form {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.07);
+}
+[data-theme="light"] .checkout-form .page-title,
+[data-theme="light"] .checkout-section-title {
+  color: #0f172a;
+}
+[data-theme="light"] .checkout-form .page-subtitle {
+  color: #64748b;
+}
+[data-theme="light"] .checkout-form .form-label {
+  color: #334155;
+}
+[data-theme="light"] .checkout-form .form-input {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+[data-theme="light"] .cart-main .page-title {
+  color: #0f172a;
+}
+[data-theme="light"] .cart-main .page-subtitle {
+  color: #64748b;
 }
 [data-theme="light"] .empty-state { color: #64748b; }
 [data-theme="light"] .link-button { color: #2563eb; }
