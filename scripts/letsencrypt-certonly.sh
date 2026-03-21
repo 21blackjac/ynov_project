@@ -8,6 +8,8 @@
 # Usage:
 #   export LE_EMAIL="you@example.com"
 #   ./scripts/letsencrypt-certonly.sh
+# Do not use plain `sudo ./scripts/...` — it drops LE_EMAIL. Use ./scripts/... (docker group)
+#   or: sudo -E ./scripts/letsencrypt-certonly.sh
 # Optional:
 #   export LE_DOMAIN="ytechspace.duckdns.org"
 
@@ -17,7 +19,8 @@ cd "$ROOT"
 
 DOMAIN="${LE_DOMAIN:-ytechspace.duckdns.org}"
 if [[ -z "${LE_EMAIL:-}" ]]; then
-  echo "Set LE_EMAIL, e.g. export LE_EMAIL='you@example.com'" >&2
+  echo "LE_EMAIL is empty. Example: export LE_EMAIL='you@example.com'" >&2
+  echo "Tip: if you ran with sudo, the export was not inherited — use ./scripts/letsencrypt-certonly.sh (no sudo) or sudo -E ./scripts/letsencrypt-certonly.sh" >&2
   exit 1
 fi
 

@@ -47,6 +47,8 @@ export LE_EMAIL="votre@email.com"    # utilisé par Let’s Encrypt (alertes d�
 ./scripts/letsencrypt-certonly.sh
 ```
 
+Ne pas lancer avec **`sudo ./scripts/...`** seul : `sudo` n’embarque pas `LE_EMAIL` → utiliser **`./scripts/letsencrypt-certonly.sh`** (utilisateur dans le groupe `docker`), ou **`sudo -E ./scripts/letsencrypt-certonly.sh`**.
+
 Le script enchaîne : `certbot certonly --webroot` → copie de `fullchain.pem` / `privkey.pem` dans **`./certs`** → `docker compose restart frontend`.
 
 ### Commande manuelle équivalente
@@ -103,6 +105,26 @@ docker compose restart frontend
 ```
 
 Pour le renouvellement : `sudo certbot renew` puis les deux `cp` + `docker compose restart frontend`.
+
+## Dépannage : `Failed to resolve 'acme-v02.api.letsencrypt.org'`
+
+Let’s Encrypt est joignable en HTTPS sur ce nom. Si Certbot (souvent **dans Docker**) affiche **`NameResolutionError`** / **`Try again`** :
+
+1. **Sur l’hôte**, vérifier la résolution DNS :
+   ```bash
+   getent hosts acme-v02.api.letsencrypt.org
+   ```
+   Si ça échoue aussi, corriger le réseau de la VM (`/etc/resolv.conf`, pare-feu sortant UDP/TCP 53, ou DNS du fournisseur).
+
+2. **Docker seulement** : les conteneurs utilisent parfois un résolveur qui ne répond pas. Le `docker-compose.yml` du projet définit **`dns: 8.8.8.8` et `1.1.1.1`** pour le service **`certbot`** — faire un `git pull` puis relancer `./scripts/letsencrypt-certonly.sh`.
+
+3. **Contourner Docker pour ACME** : installer Certbot sur l’hôte et utiliser **`./scripts/letsencrypt-certonly-host.sh`** (résolution = celle du système, souvent OK quand le conteneur échoue).
+
+4. **Docker global** (option admin) : dans `/etc/docker/daemon.json` :
+   ```json
+   { "dns": ["8.8.8.8", "1.1.1.1"] }
+   ```
+   puis `sudo systemctl restart docker`.
 
 ## Si le port 80 n’est pas disponible
 

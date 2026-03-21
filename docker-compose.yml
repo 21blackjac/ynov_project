@@ -53,6 +53,10 @@ services:
   certbot:
     profiles: ["tls"]
     image: certbot/certbot:latest
+    # If Certbot fails with "Failed to resolve 'acme-v02.api.letsencrypt.org'", Docker's DNS may be broken on this host.
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     volumes:
       - ./acme-webroot:/var/www/certbot
       - ./certs:/nginx-certs
