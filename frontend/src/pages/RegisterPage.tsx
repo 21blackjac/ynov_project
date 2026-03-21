@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { SignUpButton } from '@clerk/react';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { useI18n } from '../context/I18nContext';
+import { translateApiError } from '../utils/translateApiError';
 
 export function RegisterPage() {
   const { register, error, setSessionFromToken } = useAuth();
@@ -148,7 +149,11 @@ export function RegisterPage() {
             />
             <PasswordStrengthMeter password={password} />
           </label>
-          {error && <div className="form-error">{error}</div>}
+          {error && (
+            <div className="form-error">
+              {translateApiError({ message: error }, t)}
+            </div>
+          )}
           <button
             type="submit"
             className="primary-button"

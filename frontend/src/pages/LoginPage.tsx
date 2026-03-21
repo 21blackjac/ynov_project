@@ -6,6 +6,7 @@ import { SignInButton } from '@clerk/react';
 // import { useSignIn } from '@clerk/react/legacy';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
+import { translateApiError } from '../utils/translateApiError';
 
 export function LoginPage() {
   const { login, error, setSessionFromToken } = useAuth();
@@ -155,7 +156,11 @@ export function LoginPage() {
               autoComplete="current-password"
             />
           </label>
-          {error && <div className="form-error">{error}</div>}
+          {error && (
+            <div className="form-error">
+              {translateApiError({ message: error }, t)}
+            </div>
+          )}
           <button
             type="submit"
             className="primary-button"

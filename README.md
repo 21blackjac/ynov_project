@@ -143,7 +143,7 @@ ynov_project/
 | `JWT_SECRET`       | Secret for signing JWT tokens | (long random string)       |
 | `CORS_ORIGIN`      | Allowed frontend origin(s)     | `http://localhost:5173`    |
 | `CLERK_SECRET_KEY` | Optional; for Clerk OAuth      | `sk_test_...`              |
-| SMTP (optional)    | For password reset emails      | `SMTP_HOST`, `SMTP_PORT`, etc. |
+| SMTP (optional)    | Password reset + order confirmation emails | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, etc. |
 
 ### Frontend (`frontend/.env`)
 

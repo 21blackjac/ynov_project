@@ -6,6 +6,9 @@ import { submitCheckout } from '../api/checkout';
 import { createPaymentIntent } from '../api/payments';
 import { useCart } from '../context/CartContext';
 import { useTheme } from '../context/ThemeContext';
+import { useI18n } from '../context/I18nContext';
+import type { MessageKey } from '../locales/messages';
+import { translateApiError } from '../utils/translateApiError';
 
 const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
@@ -15,23 +18,27 @@ function normalizeText(value: string) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-function validateCheckoutInput(name: string, email: string, address: string): string | null {
+function validateCheckoutInput(
+  name: string,
+  email: string,
+  address: string,
+): MessageKey | null {
   const safeName = normalizeText(name);
   const safeEmail = normalizeText(email);
   const safeAddress = normalizeText(address);
 
-  if (safeName.length < 2) return 'Full name is required';
-  if (safeName.length > 255) return 'Full name is too long';
-  if (DANGEROUS_CHARS_REGEX.test(safeName)) return 'Full name contains forbidden characters';
-  if (!NAME_REGEX.test(safeName)) return 'Full name must contain letters only';
+  if (safeName.length < 2) return 'checkout.val.nameRequired';
+  if (safeName.length > 255) return 'checkout.val.nameTooLong';
+  if (DANGEROUS_CHARS_REGEX.test(safeName)) return 'checkout.val.nameForbidden';
+  if (!NAME_REGEX.test(safeName)) return 'checkout.val.nameLetters';
 
-  if (safeEmail.length < 5 || !EMAIL_REGEX.test(safeEmail)) return 'Valid email is required';
-  if (safeEmail.length > 255) return 'Email is too long';
-  if (DANGEROUS_CHARS_REGEX.test(safeEmail)) return 'Email contains forbidden characters';
+  if (safeEmail.length < 5 || !EMAIL_REGEX.test(safeEmail)) return 'checkout.val.emailInvalid';
+  if (safeEmail.length > 255) return 'checkout.val.emailTooLong';
+  if (DANGEROUS_CHARS_REGEX.test(safeEmail)) return 'checkout.val.emailForbidden';
 
-  if (safeAddress.length < 5) return 'Shipping address is required';
-  if (safeAddress.length > 1024) return 'Shipping address is too long';
-  if (DANGEROUS_CHARS_REGEX.test(safeAddress)) return 'Shipping address contains forbidden characters';
+  if (safeAddress.length < 5) return 'checkout.val.addressRequired';
+  if (safeAddress.length > 1024) return 'checkout.val.addressTooLong';
+  if (DANGEROUS_CHARS_REGEX.test(safeAddress)) return 'checkout.val.addressForbidden';
 
   return null;
 }
@@ -42,6 +49,7 @@ export function CheckoutPage() {
   const stripe = useStripe();
   const elements = useElements();
   const { theme } = useTheme();
+  const { t } = useI18n();
 
   /** Stripe CardElement renders in an iframe — CSS from the app does not apply; set colors per theme. */
   const cardElementOptions = useMemo(
@@ -77,14 +85,17 @@ export function CheckoutPage() {
   const [address, setAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [orderId, setOrderId] = useState<number | null>(null);
 
-  if (!items.length && !orderId) {
+  const payLabel = useMemo(() => {
+    const n = Number(totalAmount);
+    const amountStr = n % 1 === 0 ? String(n) : n.toFixed(2);
+    return t('checkout.payAmount').replace('{amount}', amountStr);
+  }, [totalAmount, t]);
+
+  if (!items.length) {
     return (
       <div className="store-layout">
-        <div className="empty-state">
-          Your cart is empty. Add items before checking out.
-        </div>
+        <div className="empty-state">{t('checkout.cartEmpty')}</div>
       </div>
     );
   }
@@ -93,9 +104,9 @@ export function CheckoutPage() {
     e.preventDefault();
     if (!items.length || !stripe || !elements) return;
 
-    const inputError = validateCheckoutInput(name, email, address);
-    if (inputError) {
-      setError(inputError);
+    const inputKey = validateCheckoutInput(name, email, address);
+    if (inputKey) {
+      setError(t(inputKey));
       return;
     }
 
@@ -133,7 +144,7 @@ export function CheckoutPage() {
         throw new Error(stripeError?.message || 'Payment failed');
       }
 
-      const res = await submitCheckout({
+      await submitCheckout({
         name: safeName,
         email: safeEmail,
         address: safeAddress,
@@ -143,47 +154,24 @@ export function CheckoutPage() {
         })),
       });
       clearCart();
-      setOrderId(res.order.id);
-    } catch (err: any) {
-      setError(
-        err?.errors?.[0] ||
-          err?.message ||
-          'Checkout failed. Please check your details and try again.',
-      );
+      navigate('/?checkout=success', { replace: true });
+    } catch (err: unknown) {
+      setError(translateApiError(err, t));
     } finally {
       setSubmitting(false);
     }
-  }
-
-  if (orderId) {
-    return (
-      <div className="store-layout">
-        <div className="checkout-confirmation">
-          <h1 className="page-title">Thank you for your order</h1>
-          <p className="page-subtitle">
-            Your order <strong>#{orderId}</strong> has been placed
-            successfully.
-          </p>
-          <button className="primary-button" onClick={() => navigate('/')}>
-            Back to store
-          </button>
-        </div>
-      </div>
-    );
   }
 
   return (
     <div className="store-layout">
       <div className="checkout-layout">
         <form className="checkout-form" onSubmit={handleSubmit}>
-          <h1 className="page-title">Checkout</h1>
-          <p className="page-subtitle">
-            Enter your details to complete your purchase.
-          </p>
+          <h1 className="page-title">{t('checkout.title')}</h1>
+          <p className="page-subtitle">{t('checkout.subtitle')}</p>
 
           <div className="form">
             <label className="form-label">
-              Full name
+              {t('checkout.fullName')}
               <input
                 type="text"
                 className="form-input"
@@ -195,7 +183,7 @@ export function CheckoutPage() {
               />
             </label>
             <label className="form-label">
-              Email
+              {t('auth.email')}
               <input
                 type="email"
                 className="form-input"
@@ -206,7 +194,7 @@ export function CheckoutPage() {
               />
             </label>
             <label className="form-label">
-              Shipping address
+              {t('checkout.shippingAddress')}
               <textarea
                 className="form-input"
                 value={address}
@@ -218,9 +206,9 @@ export function CheckoutPage() {
               />
             </label>
 
-            <div className="checkout-section-title">Payment</div>
+            <div className="checkout-section-title">{t('checkout.paymentSection')}</div>
             <label className="form-label">
-              Card details
+              {t('checkout.cardDetails')}
               <div className="form-input stripe-card-element-wrap">
                 <CardElement options={cardElementOptions} />
               </div>
@@ -235,15 +223,13 @@ export function CheckoutPage() {
               className="primary-button"
               disabled={submitting}
             >
-              {submitting
-                ? 'Processing...'
-                : `Pay $${totalAmount}`}
+              {submitting ? t('checkout.processing') : payLabel}
             </button>
           </div>
         </form>
 
         <aside className="checkout-summary">
-          <h2 className="cart-summary-title">Order summary</h2>
+          <h2 className="cart-summary-title">{t('checkout.orderSummary')}</h2>
           <div className="cart-list small">
             {items.map((item) => (
               <div key={item.product.id} className="cart-item small">
@@ -256,7 +242,7 @@ export function CheckoutPage() {
                   </div>
                   <div className="cart-item-sub">
                     <span className="cart-qty-pill">
-                      Qty {item.quantity}
+                      {t('checkout.qty')} {item.quantity}
                     </span>
                   </div>
                 </div>
@@ -267,7 +253,7 @@ export function CheckoutPage() {
             ))}
           </div>
           <div className="cart-summary-total">
-            <span>Total</span>
+            <span>{t('checkout.total')}</span>
             <span>{Number(Number(totalAmount) % 1 === 0 ? Number(totalAmount) : Number(totalAmount).toFixed(2))}DH</span>
           </div>
         </aside>
@@ -275,4 +261,3 @@ export function CheckoutPage() {
     </div>
   );
 }
-

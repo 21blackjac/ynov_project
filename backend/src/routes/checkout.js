@@ -1,6 +1,7 @@
 const express = require('express');
 const { db } = require('../db');
 const { authOptional } = require('../middleware/auth');
+const { sendOrderConfirmationEmail } = require('../email');
 
 const router = express.Router();
 
@@ -176,6 +177,24 @@ router.post('/', authOptional, async (req, res, next) => {
         line_total: Number(Number(product.price) % 1 === 0 ? Number(product.price) : Number(product.price).toFixed(2)) * item.quantity
       };
     });
+
+    try {
+      await sendOrderConfirmationEmail(value.email, {
+        orderId: orderResult.orderId,
+        customerName: value.name,
+        customerAddress: value.address,
+        totalAmount,
+        items: summaryItems.map((row) => ({
+          name: row.name,
+          quantity: row.quantity,
+          unit_price: row.unit_price,
+          line_total: row.line_total
+        }))
+      });
+    } catch (emailErr) {
+      // eslint-disable-next-line no-console
+      console.error('[checkout] Order confirmation email failed:', emailErr);
+    }
 
     res.status(201).json({
       order: {

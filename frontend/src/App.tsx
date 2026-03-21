@@ -22,6 +22,7 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { CheckoutSuccessToast } from './components/CheckoutSuccessToast';
 
 function ProtectedAdminDashboardRoute() {
   const { user, loading } = useAuth();
@@ -245,6 +246,7 @@ function App() {
             <BrowserRouter>
               <div className="app-shell">
                 <AppHeader />
+                <CheckoutSuccessToast />
                 <main className="app-main">
                   <Routes>
                     <Route path="/" element={<ProductListPage />} />
