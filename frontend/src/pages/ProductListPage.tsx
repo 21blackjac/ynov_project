@@ -5,10 +5,12 @@ import { listProducts } from '../api/products';
 import type { Product } from '../api/products';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 
 export function ProductListPage() {
   const { addToCart } = useCart();
   const { user } = useAuth();
+  const { t } = useI18n();
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -25,7 +27,7 @@ export function ProductListPage() {
       });
       setProducts(res.items);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load products');
+      setError(err?.message || t('productList.loadError'));
     } finally {
       setLoading(false);
     }
@@ -44,20 +46,20 @@ export function ProductListPage() {
     <div className="store-layout">
       <div className="store-header-row">
         <div>
-          <h1 className="page-title">Discover products</h1>
+          <h1 className="page-title">{t('productList.title')}</h1>
           <p className="page-subtitle">
-            Browse the catalog and add items to your cart.
+            {t('productList.subtitle')}
           </p>
         </div>
         <form className="store-search" onSubmit={handleSearchSubmit}>
           <input
             className="form-input"
-            placeholder="Search products..."
+            placeholder={t('productList.searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <button className="secondary-button" type="submit">
-            Search
+            {t('productList.search')}
           </button>
         </form>
       </div>
@@ -97,9 +99,9 @@ export function ProductListPage() {
                   {Number(p.price) % 1 === 0 ? Number(p.price) : Number(p.price).toFixed(2)}DH
                   </span>
                   {p.stock > 0 ? (
-                    <span className="product-stock">In stock</span>
+                    <span className="product-stock">{t('productList.inStock')}</span>
                   ) : (
-                    <span className="product-stock out">Out of stock</span>
+                    <span className="product-stock out">{t('productList.outOfStock')}</span>
                   )}
                 </div>
               </div>
@@ -109,14 +111,14 @@ export function ProductListPage() {
                   disabled={p.stock <= 0 || !user}
                   onClick={() => addToCart(p, 1)}
                 >
-                  {user ? 'Add to cart' : 'Sign in to add'}
+                  {user ? t('productList.addToCart') : t('productList.signInToAdd')}
                 </button>
               </div>
             </article>
           ))}
           {products.length === 0 && (
             <div className="empty-state">
-              No products found. Try a different search.
+              {t('productList.empty')}
             </div>
           )}
         </div>

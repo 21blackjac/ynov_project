@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { I18nProvider, useI18n } from './context/I18nContext';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { AdminProductsPage } from './pages/AdminProductsPage';
@@ -116,6 +117,7 @@ function AppHeader() {
   const { user, logout } = useAuth();
   const { totalQuantity } = useCart();
   const { theme, setTheme } = useTheme();
+  const { locale, setLocale, t } = useI18n();
 
   return (
     <header className="app-header">
@@ -126,16 +128,16 @@ function AppHeader() {
         {!user?.is_admin && (
           <>
             <Link to="/" className="app-nav-link">
-              Store
+              {t('nav.store')}
             </Link>
             <Link to="/services" className="app-nav-link">
-              Services
+              {t('nav.services')}
             </Link>
             <Link to="/contact" className="app-nav-link">
-              Contact
+              {t('nav.contact')}
             </Link>
             <Link to="/cart" className="app-nav-link">
-              Cart
+              {t('nav.cart')}
               {totalQuantity > 0 && (
                 <span className="cart-badge">{totalQuantity}</span>
               )}
@@ -146,21 +148,43 @@ function AppHeader() {
         {user?.is_admin && (
           <>
             <Link to="/admin/dashboard" className="app-nav-link">
-              Dashboard
+              {t('nav.dashboard')}
             </Link>
             <Link to="/admin/products" className="app-nav-link">
-              Produits
+              {t('nav.products')}
             </Link>
             <Link to="/admin/orders" className="app-nav-link">
-              Commandes
+              {t('nav.orders')}
             </Link>
             <Link to="/admin/users" className="app-nav-link">
-              Utilisateurs
+              {t('nav.users')}
             </Link>
           </>
         )}
       </nav>
       <div className="app-header-right">
+        <div className="lang-toggle" role="group" aria-label={t('lang.label')}>
+          <button
+            type="button"
+            className={`lang-btn ${locale === 'en' ? 'active' : ''}`}
+            onClick={() => setLocale('en')}
+            title="English"
+            aria-pressed={locale === 'en'}
+            aria-label="English"
+          >
+            {t('lang.en')}
+          </button>
+          <button
+            type="button"
+            className={`lang-btn ${locale === 'fr' ? 'active' : ''}`}
+            onClick={() => setLocale('fr')}
+            title="Français"
+            aria-pressed={locale === 'fr'}
+            aria-label="Français"
+          >
+            {t('lang.fr')}
+          </button>
+        </div>
         <div className="theme-toggle" role="group" aria-label="Theme">
           <button
             type="button"
@@ -191,19 +215,19 @@ function AppHeader() {
         {user ? (
           <>
             <Link to="/profile" className="user-chip">
-              {user.name} {user.is_admin ? '(admin)' : ''}
+              {user.name} {user.is_admin ? t('nav.adminSuffix') : ''}
             </Link>
             <button className="secondary-button" onClick={logout}>
-              Log out
+              {t('nav.logout')}
             </button>
           </>
         ) : (
           <div className="app-auth-links">
             <Link to="/login" className="app-nav-link">
-              Sign in
+              {t('nav.signIn')}
             </Link>
             <Link to="/register" className="app-nav-link" style={{ marginLeft: '10px' }}>
-              Register
+              {t('nav.register')}
             </Link>
           </div>
         )}
@@ -215,45 +239,47 @@ function AppHeader() {
 function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <CartProvider>
-          <BrowserRouter>
-          <div className="app-shell">
-            <AppHeader />
-            <main className="app-main">
-              <Routes>
-                <Route path="/" element={<ProductListPage />} />
-                <Route path="/services" element={<ServicesPage />} />
-                <Route path="/contact" element={<ContactPage />} />
-                <Route path="/product/:id" element={<ProductDetailPage />} />
-                <Route path="/cart" element={<CartPage />} />
-                <Route path="/checkout" element={<CheckoutPage />} />
-                <Route
-                  path="/profile"
-                  element={
-                    <ProtectedRoute>
-                      <ProfilePage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                <Route path="/reset-password" element={<ResetPasswordPage />} />
-                <Route path="/sso-callback" element={<AuthenticateWithRedirectCallback />} />
-                <Route path="/admin/login" element={<AdminLoginPage />} />
-                <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-                <Route path="/admin/dashboard" element={<ProtectedAdminDashboardRoute />} />
-                <Route path="/admin/products" element={<ProtectedAdminRoute />} />
-                <Route path="/admin/orders" element={<ProtectedAdminOrdersRoute />} />
-                <Route path="/admin/users" element={<ProtectedAdminUsersRoute />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </main>
-          </div>
-        </BrowserRouter>
-        </CartProvider>
-      </AuthProvider>
+      <I18nProvider>
+        <AuthProvider>
+          <CartProvider>
+            <BrowserRouter>
+              <div className="app-shell">
+                <AppHeader />
+                <main className="app-main">
+                  <Routes>
+                    <Route path="/" element={<ProductListPage />} />
+                    <Route path="/services" element={<ServicesPage />} />
+                    <Route path="/contact" element={<ContactPage />} />
+                    <Route path="/product/:id" element={<ProductDetailPage />} />
+                    <Route path="/cart" element={<CartPage />} />
+                    <Route path="/checkout" element={<CheckoutPage />} />
+                    <Route
+                      path="/profile"
+                      element={
+                        <ProtectedRoute>
+                          <ProfilePage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/register" element={<RegisterPage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/reset-password" element={<ResetPasswordPage />} />
+                    <Route path="/sso-callback" element={<AuthenticateWithRedirectCallback />} />
+                    <Route path="/admin/login" element={<AdminLoginPage />} />
+                    <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+                    <Route path="/admin/dashboard" element={<ProtectedAdminDashboardRoute />} />
+                    <Route path="/admin/products" element={<ProtectedAdminRoute />} />
+                    <Route path="/admin/orders" element={<ProtectedAdminOrdersRoute />} />
+                    <Route path="/admin/users" element={<ProtectedAdminUsersRoute />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </main>
+              </div>
+            </BrowserRouter>
+          </CartProvider>
+        </AuthProvider>
+      </I18nProvider>
     </ThemeProvider>
   );
 }
