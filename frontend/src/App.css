@@ -1053,15 +1053,9 @@
   font-weight: 500;
 }
 
-/* Stripe CardElement iframe — layout only; text colors come from CheckoutPage cardElementOptions */
-.stripe-card-element-wrap {
-  display: flex;
-  align-items: center;
-  min-height: 2.85rem;
-}
-
+/* Stripe CardElement: same vertical padding as .form-input — no extra min-height (keeps height like other fields) */
 .stripe-card-element-wrap .StripeElement {
-  flex: 1;
+  width: 100%;
 }
 
 .checkout-card-row {
