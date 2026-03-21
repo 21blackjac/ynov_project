@@ -24,9 +24,9 @@ services:
       MYSQL_DATABASE: ecommerce
       PORT: 4000
       NODE_ENV: production
-      CORS_ORIGIN: https://ytechmaroc.duckdns.org
-      FRONTEND_BASE_URL: https://ytechmaroc.duckdns.org
-      BACKEND_BASE_URL: https://ytechmaroc.duckdns.org
+      CORS_ORIGIN: https://ytechspace.duckdns.org
+      FRONTEND_BASE_URL: https://ytechspace.duckdns.org
+      BACKEND_BASE_URL: https://ytechspace.duckdns.org
 
   frontend:
     build:
