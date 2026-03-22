@@ -11,6 +11,50 @@ const { verifyToken, createClerkClient } = require('@clerk/backend');
 
 const router = express.Router();
 
+/**
+ * Reads public user fields; falls back if DB migration for privacy_consent_at was not applied yet.
+ */
+function isMissingPrivacyConsentColumn(err) {
+  const msg = `${err.message || ''} ${err.sqlMessage || ''}`;
+  return (
+    err.errno === 1054 ||
+    /Unknown column ['"]?privacy_consent_at/i.test(msg) ||
+    /ER_BAD_FIELD_ERROR/i.test(String(err.code || ''))
+  );
+}
+
+async function fetchUserProfileRow(userId) {
+  try {
+    return await db('users')
+      .select('id', 'email', 'name', 'is_admin', 'privacy_consent_at')
+      .where({ id: userId })
+      .first();
+  } catch (err) {
+    if (isMissingPrivacyConsentColumn(err)) {
+      return await db('users')
+        .select('id', 'email', 'name', 'is_admin')
+        .where({ id: userId })
+        .first();
+    }
+    throw err;
+  }
+}
+
+/** Insert user row; retries without privacy_consent_at if migration not applied. */
+async function insertUserRow(row) {
+  try {
+    const [id] = await db('users').insert(row);
+    return id;
+  } catch (err) {
+    if (isMissingPrivacyConsentColumn(err) && row.privacy_consent_at != null) {
+      const { privacy_consent_at: _pc, ...rest } = row;
+      const [id] = await db('users').insert(rest);
+      return id;
+    }
+    throw err;
+  }
+}
+
 /** Session length for app JWTs (jsonwebtoken string, e.g. 24h, 12h, 7d). Shorter = more secure. */
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
 
@@ -111,7 +155,7 @@ router.post('/register', async (req, res, next) => {
 
     const password_hash = await hashPassword(password);
 
-    const [id] = await db('users').insert({
+    const id = await insertUserRow({
       email: normalizedEmail,
       password_hash,
       name: normalizedName,
@@ -119,10 +163,10 @@ router.post('/register', async (req, res, next) => {
       privacy_consent_at: db.fn.now()
     });
 
-    const user = await db('users')
-      .select('id', 'email', 'name', 'is_admin', 'privacy_consent_at')
-      .where({ id })
-      .first();
+    const user = await fetchUserProfileRow(id);
+    if (!user) {
+      return res.status(500).json({ message: 'User creation failed' });
+    }
 
     const token = jwt.sign(
       {
@@ -340,10 +384,7 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
 
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
-    const user = await db('users')
-      .select('id', 'email', 'name', 'is_admin', 'privacy_consent_at')
-      .where({ id: req.user.id })
-      .first();
+    const user = await fetchUserProfileRow(req.user.id);
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -549,7 +590,17 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
         if (!emailUser.privacy_consent_at) {
           linkUpdates.privacy_consent_at = db.fn.now();
         }
-        await db('users').where({ id: emailUser.id }).update(linkUpdates);
+        try {
+          await db('users').where({ id: emailUser.id }).update(linkUpdates);
+        } catch (linkErr) {
+          if (isMissingPrivacyConsentColumn(linkErr)) {
+            await db('users')
+              .where({ id: emailUser.id })
+              .update({ clerk_id: clerkId });
+          } else {
+            throw linkErr;
+          }
+        }
 
         user = await db('users')
           .select('id', 'email', 'name', 'is_admin')
@@ -560,7 +611,7 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
 
     // 3️⃣ Create user if none exists
     if (!user) {
-      const [id] = await db('users').insert({
+      const id = await insertUserRow({
         email,
         clerk_id: clerkId,
         password_hash: await hashPassword(
@@ -658,10 +709,7 @@ router.put('/me', requireAuth, async (req, res, next) => {
 
     await db('users').where({ id: req.user.id }).update(updates);
 
-    const updatedUser = await db('users')
-      .select('id', 'email', 'name', 'is_admin', 'privacy_consent_at')
-      .where({ id: req.user.id })
-      .first();
+    const updatedUser = await fetchUserProfileRow(req.user.id);
 
     res.json({ user: updatedUser });
   } catch (err) {
