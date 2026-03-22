@@ -214,6 +214,16 @@ export const en = {
   'errors.auth.adminDeleteBlocked':
     'Admin accounts cannot be deleted through this interface',
   'errors.auth.dataRequestsRateLimit': 'Too many data requests, please try again later',
+  'errors.auth.clerkNoToken':
+    'Clerk did not return a session token. Check VITE_CLERK_PUBLISHABLE_KEY and Clerk Dashboard settings.',
+  'errors.auth.clerkSyncFailed': 'Sign-in with Google/social could not be completed. Please try again.',
+  'errors.auth.clerkMissingToken': 'No Clerk session token was sent. Try signing in again.',
+  'errors.auth.clerkInvalidToken': 'Clerk session is invalid or expired. Try again.',
+  'errors.auth.clerkServerNotConfigured': 'Server is missing Clerk configuration (CLERK_SECRET_KEY).',
+  'errors.auth.clerkEmailNotVerified': 'Verify your email with Google / your provider, then try again.',
+  'errors.auth.clerkNoEmailInToken': 'Your Clerk account has no email on file.',
+  'errors.auth.clerkAccountLinkedElsewhere':
+    'This email is already linked to another sign-in method.',
 } as const;
 
 export const fr: Record<MessageKey, string> = {
@@ -431,4 +441,17 @@ export const fr: Record<MessageKey, string> = {
   'errors.auth.adminDeleteBlocked':
     'Les comptes administrateurs ne peuvent pas être supprimés via cette interface',
   'errors.auth.dataRequestsRateLimit': 'Trop de demandes de données, réessayez plus tard',
+  'errors.auth.clerkNoToken':
+    'Clerk n’a pas renvoyé de jeton de session. Vérifiez VITE_CLERK_PUBLISHABLE_KEY et le tableau de bord Clerk.',
+  'errors.auth.clerkSyncFailed':
+    'La connexion Google / réseau social n’a pas pu aboutir. Veuillez réessayer.',
+  'errors.auth.clerkMissingToken': 'Aucun jeton Clerk envoyé. Reconnectez-vous.',
+  'errors.auth.clerkInvalidToken': 'Session Clerk invalide ou expirée. Réessayez.',
+  'errors.auth.clerkServerNotConfigured':
+    'Le serveur n’a pas la configuration Clerk (CLERK_SECRET_KEY).',
+  'errors.auth.clerkEmailNotVerified':
+    'Vérifiez votre e-mail auprès de Google / du fournisseur, puis réessayez.',
+  'errors.auth.clerkNoEmailInToken': 'Votre compte Clerk n’a pas d’e-mail associé.',
+  'errors.auth.clerkAccountLinkedElsewhere':
+    'Cet e-mail est déjà lié à une autre méthode de connexion.',
 };

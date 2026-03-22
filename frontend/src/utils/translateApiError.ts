@@ -52,6 +52,14 @@ const EXACT: Partial<Record<string, MessageKey>> = {
   'Admin accounts cannot be deleted through this interface':
     'errors.auth.adminDeleteBlocked',
   'Too many data requests, please try again later': 'errors.auth.dataRequestsRateLimit',
+
+  'Missing Clerk session token': 'errors.auth.clerkMissingToken',
+  'Invalid Clerk session token': 'errors.auth.clerkInvalidToken',
+  'Clerk secret key is not configured': 'errors.auth.clerkServerNotConfigured',
+  'Email must be verified with provider': 'errors.auth.clerkEmailNotVerified',
+  'Clerk token does not contain an email': 'errors.auth.clerkNoEmailInToken',
+  'Account already linked to another identity provider':
+    'errors.auth.clerkAccountLinkedElsewhere',
 };
 
 /**

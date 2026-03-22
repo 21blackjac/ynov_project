@@ -7,6 +7,7 @@ import { SignInButton } from '@clerk/react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { translateApiError } from '../utils/translateApiError';
+import { API_BASE_URL } from '../api/client';
 
 export function LoginPage() {
   const { login, error, setSessionFromToken } = useAuth();
@@ -16,6 +17,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [clerkSyncError, setClerkSyncError] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const from =
@@ -32,38 +34,52 @@ export function LoginPage() {
   
     const syncClerkToApp = async () => {
       if (syncing) return;
-  
+
       setSyncing(true);
+      setClerkSyncError(null);
       sessionStorage.removeItem(CLERK_OAUTH_RETURN_KEY);
-  
+
       try {
-        const clerkToken = await getToken({ template: "integrationClerk" });
-  
-        if (!clerkToken) return;
-  
-        const res = await fetch(
-          `${import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '')}/auth/clerk-login`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${clerkToken}`,
-            },
-          }
-        );
-  
-        if (!res.ok) {
-          console.error("Clerk login failed:", await res.text());
+        // Session JWT (same as Register) — backend verifyToken() expects this, not a custom JWT template.
+        const clerkToken = await getToken();
+
+        if (!clerkToken) {
+          setClerkSyncError(t('errors.auth.clerkNoToken'));
           return;
         }
-  
-        const data = await res.json();
+
+        const base = API_BASE_URL.replace(/\/$/, '');
+        const res = await fetch(`${base}/auth/clerk-login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${clerkToken}`,
+          },
+        });
+
+        const text = await res.text();
+        if (!res.ok) {
+          console.error('Clerk login failed:', text);
+          let msg = text;
+          try {
+            const j = JSON.parse(text) as { message?: string };
+            if (j?.message) msg = j.message;
+          } catch {
+            /* keep raw */
+          }
+          setClerkSyncError(translateApiError({ message: msg }, t));
+          return;
+        }
+
+        const data = JSON.parse(text) as { token: string };
         await setSessionFromToken(data.token);
-  
+
         navigate(from, { replace: true });
-  
       } catch (err) {
-        console.error("Clerk sync error:", err);
+        console.error('Clerk sync error:', err);
+        setClerkSyncError(
+          err instanceof Error ? err.message : t('errors.auth.clerkSyncFailed'),
+        );
       } finally {
         setSyncing(false);
       }
@@ -115,6 +131,11 @@ export function LoginPage() {
         {sessionExpired && (
           <div className="form-notice" role="status">
             {t('auth.sessionExpiredNotice')}
+          </div>
+        )}
+        {clerkSyncError && (
+          <div className="form-error" role="alert">
+            {clerkSyncError}
           </div>
         )}
         <div className="auth-divider">

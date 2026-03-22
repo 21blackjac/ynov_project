@@ -7,6 +7,7 @@ import { SignUpButton } from '@clerk/react';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { useI18n } from '../context/I18nContext';
 import { translateApiError } from '../utils/translateApiError';
+import { API_BASE_URL } from '../api/client';
 
 export function RegisterPage() {
   const { register, error, setSessionFromToken } = useAuth();
@@ -36,16 +37,14 @@ export function RegisterPage() {
           setSyncing(false);
           return;
         }
-        const res = await fetch(
-          `${import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '')}/auth/clerk-login`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${clerkToken}`,
-            },
-          }
-        );
+        const base = API_BASE_URL.replace(/\/$/, '');
+        const res = await fetch(`${base}/auth/clerk-login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${clerkToken}`,
+          },
+        });
         if (!res.ok) {
           setSyncing(false);
           return;
