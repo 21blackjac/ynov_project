@@ -377,6 +377,17 @@
   font-size: 0.85rem;
 }
 
+.form-notice {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgba(96, 165, 250, 0.12);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+  font-size: 0.85rem;
+}
+
 .form-hint {
   margin-top: 0.5rem;
   font-size: 0.8rem;
@@ -1462,6 +1473,11 @@
   background: rgba(34, 197, 94, 0.1);
   border-color: rgba(34, 197, 94, 0.35);
   color: #15803d;
+}
+[data-theme="light"] .form-notice {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #1d4ed8;
 }
 
 [data-theme="light"] .secondary-button {

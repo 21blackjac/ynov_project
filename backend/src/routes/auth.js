@@ -11,6 +11,9 @@ const { verifyToken, createClerkClient } = require('@clerk/backend');
 
 const router = express.Router();
 
+/** Session length for app JWTs (jsonwebtoken string, e.g. 24h, 12h, 7d). Shorter = more secure. */
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -109,7 +112,7 @@ router.post('/register', async (req, res, next) => {
         is_admin: !!user.is_admin
       },
       process.env.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: JWT_EXPIRES_IN }
     );
 
     res.status(201).json({
@@ -157,7 +160,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
         is_admin: false
       },
       process.env.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: JWT_EXPIRES_IN }
     );
 
     res.json({
@@ -299,7 +302,7 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
         is_admin: true
       },
       process.env.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: JWT_EXPIRES_IN }
     );
 
     res.json({
@@ -455,7 +458,7 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
       },
       process.env.JWT_SECRET,
       {
-        expiresIn: '7d',
+        expiresIn: JWT_EXPIRES_IN,
         issuer: 'ecommerce-app',
       }
     );

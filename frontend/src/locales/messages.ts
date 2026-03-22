@@ -51,6 +51,8 @@ export const en = {
   'auth.createAccount': 'Create account',
   'auth.haveAccount': 'Already have an account?',
   'auth.logInFooter': 'Log in',
+  'auth.sessionExpiredNotice':
+    'Your session has expired for security. Please sign in again.',
 
   'pwd.label.weak': 'Weak',
   'pwd.label.fair': 'Fair',
@@ -195,6 +197,8 @@ export const fr: Record<MessageKey, string> = {
   'auth.createAccount': 'Créer un compte',
   'auth.haveAccount': 'Déjà un compte ?',
   'auth.logInFooter': 'Se connecter',
+  'auth.sessionExpiredNotice':
+    'Votre session a expiré pour des raisons de sécurité. Veuillez vous reconnecter.',
 
   'pwd.label.weak': 'Faible',
   'pwd.label.fair': 'Moyen',

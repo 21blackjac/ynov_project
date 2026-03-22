@@ -1,3 +1,5 @@
+import { parseJwtPayload } from '../utils/jwt';
+
 export interface ApiError {
   message: string;
   errors?: string[];
@@ -18,6 +20,8 @@ export function setAuthToken(token: string | null) {
     localStorage.removeItem('auth_token');
   }
 }
+
+const SESSION_EXPIRED_MSG = 'Invalid or expired token';
 
 async function request<T>(
   path: string,
@@ -40,6 +44,14 @@ async function request<T>(
 
   if (!res.ok) {
     const error: ApiError = data || { message: 'Request failed' };
+    if (res.status === 401 && token && error.message === SESSION_EXPIRED_MSG) {
+      const payload = parseJwtPayload(token);
+      const wasAdmin = !!payload?.is_admin;
+      setAuthToken(null);
+      window.dispatchEvent(
+        new CustomEvent('auth:session-expired', { detail: { wasAdmin } }),
+      );
+    }
     throw error;
   }
 

@@ -141,6 +141,7 @@ ynov_project/
 | `MYSQL_PASSWORD`   | MySQL password                 | (your password)            |
 | `MYSQL_DATABASE`   | Database name                  | `ecommerce`                |
 | `JWT_SECRET`       | Secret for signing JWT tokens | (long random string)       |
+| `JWT_EXPIRES_IN`   | Optional; JWT lifetime (`jsonwebtoken` `expiresIn`, e.g. `12h`, `24h`, `7d`) | `24h` (default if unset) |
 | `CORS_ORIGIN`      | Allowed frontend origin(s)     | `http://localhost:5173`    |
 | `CLERK_SECRET_KEY` | Optional; for Clerk OAuth      | `sk_test_...`              |
 | SMTP (optional)    | Password reset, order confirmation, contact notifications | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `CONTACT_NOTIFY_EMAIL` (optional), etc. |

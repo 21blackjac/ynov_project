@@ -20,6 +20,8 @@ export function LoginPage() {
   const location = useLocation();
   const from =
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/';
+  const sessionExpired = !!(location.state as { sessionExpired?: boolean } | null)
+    ?.sessionExpired;
   const { t } = useI18n();
 
   const CLERK_OAUTH_RETURN_KEY = 'clerk_oauth_return';
@@ -110,6 +112,11 @@ export function LoginPage() {
         <p className="auth-subtitle">
           {t('auth.login.subtitle')}
         </p>
+        {sessionExpired && (
+          <div className="form-notice" role="status">
+            {t('auth.sessionExpiredNotice')}
+          </div>
+        )}
         <div className="auth-divider">
           <span>{t('auth.continueWith')}</span>
         </div>

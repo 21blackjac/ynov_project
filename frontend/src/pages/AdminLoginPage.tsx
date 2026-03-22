@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 
 export function AdminLoginPage() {
   const { adminLogin, error } = useAuth();
@@ -9,6 +10,10 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const sessionExpired = !!(location.state as { sessionExpired?: boolean } | null)
+    ?.sessionExpired;
+  const { t } = useI18n();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -28,6 +33,11 @@ export function AdminLoginPage() {
       <div className="auth-card auth-card-admin">
         <h1 className="auth-title">Admin sign in</h1>
         <p className="auth-subtitle">Administrators only. Use your admin account.</p>
+        {sessionExpired && (
+          <div className="form-notice" role="status">
+            {t('auth.sessionExpiredNotice')}
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="form">
           <label className="form-label">
             Email
