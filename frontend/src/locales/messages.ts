@@ -225,7 +225,7 @@ export const fr: Record<MessageKey, string> = {
   'checkout.successToast':
     'Votre commande a bien été enregistrée. Vous recevrez un e-mail avec le détail de votre commande.',
   'checkout.successToastWithOrder':
-    'Votre commande n°{order} a bien été enregistrée. Vous recevrez un e-mail avec le détail.',
+    'Votre commande a bien été enregistrée. Vous recevrez un e-mail avec le détail.',
   'checkout.successDismiss': 'Fermer',
 
   'checkout.val.nameRequired': 'Le nom complet est requis',

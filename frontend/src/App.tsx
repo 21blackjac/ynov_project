@@ -140,7 +140,7 @@ function AppHeader() {
             </Link>
             <Link to="/cart" className="app-nav-link">
               {t('nav.cart')}
-              {Number(totalQuantity) > 0 ? (
+              {Number(totalQuantity) > 1 ? (
                 <span className="cart-badge">{totalQuantity}</span>
               ) : null}
             </Link>
