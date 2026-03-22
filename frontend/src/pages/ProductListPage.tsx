@@ -6,11 +6,13 @@ import type { Product } from '../api/products';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
+import { useToast } from '../context/ToastContext';
 
 export function ProductListPage() {
   const { addToCart } = useCart();
   const { user } = useAuth();
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -109,7 +111,12 @@ export function ProductListPage() {
                 <button
                   className="primary-button"
                   disabled={p.stock <= 0 || !user}
-                  onClick={() => addToCart(p, 1)}
+                  onClick={() => {
+                    addToCart(p, 1);
+                    if (user) {
+                      showToast(t('cart.addedToast').replace('{name}', p.name));
+                    }
+                  }}
                 >
                   {user ? t('productList.addToCart') : t('productList.signInToAdd')}
                 </button>

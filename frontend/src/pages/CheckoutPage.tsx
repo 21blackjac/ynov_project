@@ -144,7 +144,7 @@ export function CheckoutPage() {
         throw new Error(stripeError?.message || 'Payment failed');
       }
 
-      await submitCheckout({
+      const checkoutRes = await submitCheckout({
         name: safeName,
         email: safeEmail,
         address: safeAddress,
@@ -154,7 +154,13 @@ export function CheckoutPage() {
         })),
       });
       clearCart();
-      navigate('/?checkout=success', { replace: true });
+      const oid = checkoutRes.order?.id;
+      navigate(
+        oid != null
+          ? `/?checkout=success&order=${encodeURIComponent(String(oid))}`
+          : '/?checkout=success',
+        { replace: true },
+      );
     } catch (err: unknown) {
       setError(translateApiError(err, t));
     } finally {

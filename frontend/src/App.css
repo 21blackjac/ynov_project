@@ -216,6 +216,67 @@
   color: #fecaca;
 }
 
+/* Add-to-cart toast (bottom) */
+.app-toast {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(22rem, calc(100% - 2rem));
+  z-index: 190;
+  pointer-events: none;
+  animation: app-toast-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes app-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.app-toast__inner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.app-toast__icon {
+  flex-shrink: 0;
+  display: flex;
+  color: #86efac;
+}
+
+.app-toast__text {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: #f1f5f9;
+}
+
+[data-theme="light"] .app-toast__inner {
+  background: #ffffff;
+  border-color: rgba(79, 70, 229, 0.25);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .app-toast__text {
+  color: #0f172a;
+}
+
+[data-theme="light"] .app-toast__icon {
+  color: #059669;
+}
+
 .brand {
   font-weight: 700;
   letter-spacing: 0.08em;

@@ -136,7 +136,6 @@ async function sendOrderConfirmationEmail(to, orderDetails) {
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;border:1px solid #e2e8f0;">
     <h1 style="margin:0 0 8px;font-size:22px;color:#0f172a;">Thank you for your order</h1>
     <p style="margin:0 0 20px;color:#64748b;">Hi ${escapeHtml(customerName)}, here are your order details.</p>
-    <p style="margin:0 0 8px;"><strong>Order #${orderId}</strong></p>
     <p style="margin:0 0 20px;color:#0f172a;font-size:18px;"><strong>Total: ${fmt(totalAmount)} DH</strong></p>
     <p style="margin:0 0 6px;font-size:13px;color:#64748b;">Shipping address</p>
     <p style="margin:0 0 20px;white-space:pre-wrap;">${escapeHtml(customerAddress)}</p>

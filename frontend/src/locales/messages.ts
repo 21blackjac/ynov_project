@@ -30,6 +30,8 @@ export const en = {
   'productList.empty': 'No products found. Try a different search.',
   'productList.loadError': 'Failed to load products',
 
+  'cart.addedToast': '“{name}” added to your cart.',
+
   'auth.login.title': 'Sign in',
   'auth.login.subtitle': 'Sign in to your account to shop and manage your profile.',
   'auth.continueWith': 'Continue with',
@@ -77,6 +79,8 @@ export const en = {
   'checkout.total': 'Total',
   'checkout.cartEmpty': 'Your cart is empty. Add items before checking out.',
   'checkout.successToast': 'Your order has been placed successfully. You will receive an email with your order details.',
+  'checkout.successToastWithOrder':
+    'Your order #{order} has been placed successfully. You will receive an email with your order details.',
   'checkout.successDismiss': 'Dismiss',
 
   'checkout.val.nameRequired': 'Full name is required',
@@ -170,6 +174,8 @@ export const fr: Record<MessageKey, string> = {
   'productList.empty': 'Aucun produit trouvé. Essayez une autre recherche.',
   'productList.loadError': 'Impossible de charger les produits',
 
+  'cart.addedToast': '« {name} » a été ajouté au panier.',
+
   'auth.login.title': 'Connexion',
   'auth.login.subtitle': 'Connectez-vous pour acheter et gérer votre profil.',
   'auth.continueWith': 'Continuer avec',
@@ -218,6 +224,8 @@ export const fr: Record<MessageKey, string> = {
   'checkout.cartEmpty': 'Votre panier est vide. Ajoutez des articles avant de payer.',
   'checkout.successToast':
     'Votre commande a bien été enregistrée. Vous recevrez un e-mail avec le détail de votre commande.',
+  'checkout.successToastWithOrder':
+    'Votre commande n°{order} a bien été enregistrée. Vous recevrez un e-mail avec le détail.',
   'checkout.successDismiss': 'Fermer',
 
   'checkout.val.nameRequired': 'Le nom complet est requis',

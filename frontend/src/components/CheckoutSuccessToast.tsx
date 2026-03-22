@@ -12,6 +12,7 @@ export function CheckoutSuccessToast() {
   const dismiss = useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete('checkout');
+    next.delete('order');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
@@ -22,6 +23,11 @@ export function CheckoutSuccessToast() {
   }, [show, dismiss]);
 
   if (!show) return null;
+
+  const orderId = searchParams.get('order');
+  const successText = orderId
+    ? t('checkout.successToastWithOrder').replace('{order}', orderId)
+    : t('checkout.successToast');
 
   return (
     <div className="checkout-success-toast" role="status">
@@ -38,7 +44,7 @@ export function CheckoutSuccessToast() {
             <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.8" opacity="0.35" />
           </svg>
         </div>
-        <p className="checkout-success-toast__text">{t('checkout.successToast')}</p>
+        <p className="checkout-success-toast__text">{successText}</p>
         <button
           type="button"
           className="checkout-success-toast__close"

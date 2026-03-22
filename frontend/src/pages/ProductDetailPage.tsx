@@ -3,10 +3,16 @@ import { useParams } from 'react-router-dom';
 import { getProduct } from '../api/products';
 import type { Product } from '../api/products';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
+import { useToast } from '../context/ToastContext';
 
 export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { addToCart } = useCart();
+  const { user } = useAuth();
+  const { t } = useI18n();
+  const { showToast } = useToast();
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,10 +78,15 @@ export function ProductDetailPage() {
           <div className="product-actions">
             <button
               className="primary-button"
-              disabled={product.stock <= 0}
-              onClick={() => addToCart(product, 1)}
+              disabled={product.stock <= 0 || !user}
+              onClick={() => {
+                addToCart(product, 1);
+                if (user) {
+                  showToast(t('cart.addedToast').replace('{name}', product.name));
+                }
+              }}
             >
-              Add to cart
+              {user ? t('productList.addToCart') : t('productList.signInToAdd')}
             </button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { I18nProvider, useI18n } from './context/I18nContext';
+import { ToastProvider } from './context/ToastContext';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { AdminProductsPage } from './pages/AdminProductsPage';
@@ -139,9 +140,9 @@ function AppHeader() {
             </Link>
             <Link to="/cart" className="app-nav-link">
               {t('nav.cart')}
-              {totalQuantity > 0 && (
+              {Number(totalQuantity) > 0 ? (
                 <span className="cart-badge">{totalQuantity}</span>
-              )}
+              ) : null}
             </Link>
           </>
         )}
@@ -241,46 +242,48 @@ function App() {
   return (
     <ThemeProvider>
       <I18nProvider>
-        <AuthProvider>
-          <CartProvider>
-            <BrowserRouter>
-              <div className="app-shell">
-                <AppHeader />
-                <CheckoutSuccessToast />
-                <main className="app-main">
-                  <Routes>
-                    <Route path="/" element={<ProductListPage />} />
-                    <Route path="/services" element={<ServicesPage />} />
-                    <Route path="/contact" element={<ContactPage />} />
-                    <Route path="/product/:id" element={<ProductDetailPage />} />
-                    <Route path="/cart" element={<CartPage />} />
-                    <Route path="/checkout" element={<CheckoutPage />} />
-                    <Route
-                      path="/profile"
-                      element={
-                        <ProtectedRoute>
-                          <ProfilePage />
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/register" element={<RegisterPage />} />
-                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                    <Route path="/reset-password" element={<ResetPasswordPage />} />
-                    <Route path="/sso-callback" element={<AuthenticateWithRedirectCallback />} />
-                    <Route path="/admin/login" element={<AdminLoginPage />} />
-                    <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-                    <Route path="/admin/dashboard" element={<ProtectedAdminDashboardRoute />} />
-                    <Route path="/admin/products" element={<ProtectedAdminRoute />} />
-                    <Route path="/admin/orders" element={<ProtectedAdminOrdersRoute />} />
-                    <Route path="/admin/users" element={<ProtectedAdminUsersRoute />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </main>
-              </div>
-            </BrowserRouter>
-          </CartProvider>
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <CartProvider>
+              <BrowserRouter>
+                <div className="app-shell">
+                  <AppHeader />
+                  <CheckoutSuccessToast />
+                  <main className="app-main">
+                    <Routes>
+                      <Route path="/" element={<ProductListPage />} />
+                      <Route path="/services" element={<ServicesPage />} />
+                      <Route path="/contact" element={<ContactPage />} />
+                      <Route path="/product/:id" element={<ProductDetailPage />} />
+                      <Route path="/cart" element={<CartPage />} />
+                      <Route path="/checkout" element={<CheckoutPage />} />
+                      <Route
+                        path="/profile"
+                        element={
+                          <ProtectedRoute>
+                            <ProfilePage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route path="/login" element={<LoginPage />} />
+                      <Route path="/register" element={<RegisterPage />} />
+                      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                      <Route path="/reset-password" element={<ResetPasswordPage />} />
+                      <Route path="/sso-callback" element={<AuthenticateWithRedirectCallback />} />
+                      <Route path="/admin/login" element={<AdminLoginPage />} />
+                      <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+                      <Route path="/admin/dashboard" element={<ProtectedAdminDashboardRoute />} />
+                      <Route path="/admin/products" element={<ProtectedAdminRoute />} />
+                      <Route path="/admin/orders" element={<ProtectedAdminOrdersRoute />} />
+                      <Route path="/admin/users" element={<ProtectedAdminUsersRoute />} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </main>
+                </div>
+              </BrowserRouter>
+            </CartProvider>
+          </AuthProvider>
+        </ToastProvider>
       </I18nProvider>
     </ThemeProvider>
   );
