@@ -70,7 +70,7 @@ ynov_project/
 - **Cart** — Add/remove items, persist in context, cart page.
 - **Checkout** — Order submission with customer details; creates order and order items, updates product stock.
 - **Services** — Static/services page.
-- **Contact** — Contact form; backend can send email (SMTP) and/or store in `contacts` table.
+- **Contact** — Contact form; submissions are stored in `contacts` and an email is sent to you when SMTP is configured (`CONTACT_NOTIFY_EMAIL` or same inbox as `SMTP_USER` / `MAIL_FROM`).
 - **Auth** — Register, login (JWT), forgot password, reset password; optional Clerk OAuth (Google, etc.) if configured.
 - **Profile** — Authenticated user profile (when logged in).
 
@@ -143,7 +143,7 @@ ynov_project/
 | `JWT_SECRET`       | Secret for signing JWT tokens | (long random string)       |
 | `CORS_ORIGIN`      | Allowed frontend origin(s)     | `http://localhost:5173`    |
 | `CLERK_SECRET_KEY` | Optional; for Clerk OAuth      | `sk_test_...`              |
-| SMTP (optional)    | Password reset + order confirmation emails | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, etc. |
+| SMTP (optional)    | Password reset, order confirmation, contact notifications | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `CONTACT_NOTIFY_EMAIL` (optional), etc. |
 
 ### Frontend (`frontend/.env`)
 

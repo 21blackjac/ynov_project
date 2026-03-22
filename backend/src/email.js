@@ -173,8 +173,79 @@ async function sendOrderConfirmationEmail(to, orderDetails) {
   );
 }
 
+/**
+ * Where to receive contact-form submissions. Set CONTACT_NOTIFY_EMAIL or we fall back to SMTP_USER / MAIL_FROM.
+ */
+function getContactNotifyRecipient() {
+  const explicit = process.env.CONTACT_NOTIFY_EMAIL;
+  if (explicit && String(explicit).trim()) return String(explicit).trim();
+  if (process.env.SMTP_USER) return process.env.SMTP_USER;
+  const raw = process.env.MAIL_FROM || '';
+  const angle = raw.match(/<([^>]+)>/);
+  if (angle) return angle[1].trim();
+  const trimmed = raw.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(trimmed)) return trimmed;
+  return null;
+}
+
+/**
+ * @param {{ visitorName: string; visitorEmail: string; message: string }} payload
+ */
+async function sendContactFormNotification(payload) {
+  const { visitorName, visitorEmail, message } = payload;
+  const notifyTo = getContactNotifyRecipient();
+  const from = process.env.MAIL_FROM || 'no-reply@example.com';
+  const t = getTransporter();
+
+  const subject = `[Contact] ${String(visitorName).slice(0, 80)} — ${visitorEmail}`;
+
+  const text = `New message from your website contact form.
+
+Name: ${visitorName}
+Email: ${visitorEmail}
+
+Message:
+${message}
+`;
+
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head>
+<body style="font-family:system-ui,sans-serif;background:#f8fafc;padding:24px;">
+  <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;border:1px solid #e2e8f0;">
+    <h1 style="margin:0 0 12px;font-size:20px;color:#0f172a;">New contact form message</h1>
+    <p style="margin:0 0 6px;color:#64748b;font-size:14px;"><strong>From</strong></p>
+    <p style="margin:0 0 16px;color:#0f172a;">${escapeHtml(visitorName)} &lt;${escapeHtml(visitorEmail)}&gt;</p>
+    <p style="margin:0 0 6px;color:#64748b;font-size:14px;"><strong>Message</strong></p>
+    <div style="white-space:pre-wrap;color:#0f172a;font-size:15px;line-height:1.5;border-left:3px solid #6366f1;padding-left:12px;">${escapeHtml(message)}</div>
+  </div>
+</body></html>`;
+
+  if (!t || !notifyTo) {
+    // eslint-disable-next-line no-console
+    console.log('[email] Contact form (configure SMTP + CONTACT_NOTIFY_EMAIL or SMTP_USER):\n%s', text);
+    return;
+  }
+
+  const info = await t.sendMail({
+    from,
+    to: notifyTo,
+    replyTo: visitorEmail,
+    subject,
+    text,
+    html
+  });
+  // eslint-disable-next-line no-console
+  console.log(
+    '[email] Contact notification sent to %s (from visitor %s) messageId=%s',
+    notifyTo,
+    visitorEmail,
+    info.messageId
+  );
+}
+
 module.exports = {
   sendPasswordResetEmail,
-  sendOrderConfirmationEmail
+  sendOrderConfirmationEmail,
+  sendContactFormNotification
 };
 

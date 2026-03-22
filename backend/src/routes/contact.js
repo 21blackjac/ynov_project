@@ -1,5 +1,6 @@
 const express = require('express');
 const { db } = require('../db');
+const { sendContactFormNotification } = require('../email');
 
 const router = express.Router();
 
@@ -69,6 +70,17 @@ router.post('/', async (req, res, next) => {
       email: value.email,
       message: value.message
     });
+
+    try {
+      await sendContactFormNotification({
+        visitorName: value.name,
+        visitorEmail: value.email,
+        message: value.message
+      });
+    } catch (emailErr) {
+      // eslint-disable-next-line no-console
+      console.error('[contact] Notification email failed:', emailErr);
+    }
 
     res.status(201).json({ message: 'Message received' });
   } catch (err) {
