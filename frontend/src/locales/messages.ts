@@ -19,6 +19,12 @@ export const en = {
   'lang.en': 'EN',
   'lang.fr': 'FR',
 
+  'theme.label': 'Theme',
+  'theme.light': 'Light mode',
+  'theme.dark': 'Dark mode',
+  'theme.lightModeHint': 'Prefer a brighter look? Tap the sun icon for light mode.',
+  'theme.dismissHint': 'Got it',
+
   'productList.title': 'Discover products',
   'productList.heroKicker': 'Catalog',
   'productList.subtitle': 'Browse the catalog and add items to your cart.',
@@ -30,6 +36,11 @@ export const en = {
   'productList.outOfStock': 'Out of stock',
   'productList.empty': 'No products found. Try a different search.',
   'productList.loadError': 'Failed to load products',
+
+  'productDetail.backToStore': 'Back to store',
+  'productDetail.kicker': 'Product',
+  'productDetail.notFound': 'Product not found.',
+  'productDetail.loadError': 'Failed to load product',
 
   'cart.addedToast': '“{name}” added to your cart.',
 
@@ -245,6 +256,13 @@ export const fr: Record<MessageKey, string> = {
   'lang.en': 'EN',
   'lang.fr': 'FR',
 
+  'theme.label': 'Thème',
+  'theme.light': 'Mode clair',
+  'theme.dark': 'Mode sombre',
+  'theme.lightModeHint':
+    'Vous préférez un affichage plus clair ? Appuyez sur l’icône soleil pour le mode clair.',
+  'theme.dismissHint': 'Compris',
+
   'productList.title': 'Découvrir les produits',
   'productList.heroKicker': 'Catalogue',
   'productList.subtitle': 'Parcourez le catalogue et ajoutez des articles au panier.',
@@ -256,6 +274,11 @@ export const fr: Record<MessageKey, string> = {
   'productList.outOfStock': 'Rupture de stock',
   'productList.empty': 'Aucun produit trouvé. Essayez une autre recherche.',
   'productList.loadError': 'Impossible de charger les produits',
+
+  'productDetail.backToStore': 'Retour à la boutique',
+  'productDetail.kicker': 'Produit',
+  'productDetail.notFound': 'Produit introuvable.',
+  'productDetail.loadError': 'Impossible de charger le produit',
 
   'cart.addedToast': '« {name} » a été ajouté au panier.',
 

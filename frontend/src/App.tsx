@@ -1,5 +1,5 @@
 import './App.css';
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -120,11 +120,40 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   return children;
 }
 
+const LIGHT_MODE_HINT_KEY = 'light_mode_hint_seen';
+
 function AppHeader() {
   const { user, logout } = useAuth();
   const { totalQuantity } = useCart();
   const { theme, setTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
+  const [showLightHint, setShowLightHint] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (theme !== 'dark') {
+        setShowLightHint(false);
+        return;
+      }
+      setShowLightHint(localStorage.getItem(LIGHT_MODE_HINT_KEY) !== '1');
+    } catch {
+      setShowLightHint(false);
+    }
+  }, [theme]);
+
+  function dismissLightHint() {
+    try {
+      localStorage.setItem(LIGHT_MODE_HINT_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+    setShowLightHint(false);
+  }
+
+  function handleSetLight() {
+    setTheme('light');
+    dismissLightHint();
+  }
 
   const cartQty = Math.max(0, Math.floor(Number(totalQuantity) || 0));
   const showCartBadge = cartQty >= 1;
@@ -179,6 +208,75 @@ function AppHeader() {
         )}
       </nav>
       <div className="app-header-right">
+        <div
+          className={`theme-toggle-wrap${showLightHint ? ' theme-toggle-wrap--hint' : ''}`}
+        >
+          {showLightHint && (
+            <div className="theme-light-hint" role="dialog" aria-labelledby="theme-hint-title">
+              <p id="theme-hint-title" className="theme-light-hint__text">
+                {t('theme.lightModeHint')}
+              </p>
+              <button
+                type="button"
+                className="theme-light-hint__dismiss"
+                onClick={dismissLightHint}
+              >
+                {t('theme.dismissHint')}
+              </button>
+            </div>
+          )}
+          <div
+            className={`theme-toggle${showLightHint ? ' theme-toggle--accent' : ''}`}
+            role="group"
+            aria-label={t('theme.label')}
+          >
+            {/* Light mode first: default entry & first focus in this group */}
+            <button
+              type="button"
+              id="theme-light-button"
+              className={`theme-btn theme-btn--light${theme === 'light' ? ' active' : ''}${showLightHint ? ' theme-btn--spotlight' : ''}`}
+              onClick={handleSetLight}
+              title={t('theme.light')}
+              aria-pressed={theme === 'light'}
+              aria-label={t('theme.light')}
+            >
+              <svg
+                className="theme-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`theme-btn theme-btn--dark${theme === 'dark' ? ' active' : ''}`}
+              onClick={() => setTheme('dark')}
+              title={t('theme.dark')}
+              aria-pressed={theme === 'dark'}
+              aria-label={t('theme.dark')}
+            >
+              <svg
+                className="theme-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </button>
+          </div>
+        </div>
         <div className="lang-toggle" role="group" aria-label={t('lang.label')}>
           <button
             type="button"
@@ -199,33 +297,6 @@ function AppHeader() {
             aria-label="Français"
           >
             {t('lang.fr')}
-          </button>
-        </div>
-        <div className="theme-toggle" role="group" aria-label="Theme">
-          <button
-            type="button"
-            className={`theme-btn ${theme === 'dark' ? 'active' : ''}`}
-            onClick={() => setTheme('dark')}
-            title="Dark mode"
-            aria-pressed={theme === 'dark'}
-            aria-label="Dark mode"
-          >
-            <svg className="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={`theme-btn ${theme === 'light' ? 'active' : ''}`}
-            onClick={() => setTheme('light')}
-            title="Light mode"
-            aria-pressed={theme === 'light'}
-            aria-label="Light mode"
-          >
-            <svg className="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
           </button>
         </div>
         {user ? (
