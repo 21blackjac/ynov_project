@@ -121,6 +121,9 @@ function AppHeader() {
   const { theme, setTheme } = useTheme();
   const { locale, setLocale, t } = useI18n();
 
+  const cartQty = Math.max(0, Math.floor(Number(totalQuantity) || 0));
+  const showCartBadge = cartQty >= 1;
+
   return (
     <header className="app-header">
       <div className="brand">
@@ -138,10 +141,16 @@ function AppHeader() {
             <Link to="/contact" className="app-nav-link">
               {t('nav.contact')}
             </Link>
-            <Link to="/cart" className="app-nav-link">
-              {t('nav.cart')}
-              {Number(totalQuantity) > 0 ? (
-                <span className="cart-badge">{totalQuantity}</span>
+            <Link
+              to="/cart"
+              className={`app-nav-link app-nav-link--cart${showCartBadge ? ' app-nav-link--has-cart-items' : ''}`}
+              data-cart-qty={cartQty}
+            >
+              <span className="app-nav-link__text">{t('nav.cart')}</span>
+              {showCartBadge ? (
+                <span className="cart-badge" aria-label={`${cartQty} in cart`}>
+                  {cartQty}
+                </span>
               ) : null}
             </Link>
           </>

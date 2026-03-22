@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { apiClient } from '../api/client';
+import type { ApiError } from '../api/client';
 
 export function ContactPage() {
   const [name, setName] = useState('');
@@ -26,8 +27,16 @@ export function ContactPage() {
       setName('');
       setEmail('');
       setMessage('');
-    } catch (err: any) {
-      setError(err?.message || 'Une erreur est survenue, veuillez réessayer.');
+    } catch (err: unknown) {
+      const e = err as ApiError;
+      const parts = [e?.message, ...(Array.isArray(e?.errors) ? e.errors : [])].filter(
+        Boolean,
+      ) as string[];
+      setError(
+        parts.length > 0
+          ? parts.join(' ')
+          : 'Une erreur est survenue, veuillez réessayer.',
+      );
     } finally {
       setSubmitting(false);
     }

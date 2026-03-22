@@ -808,6 +808,15 @@
   gap: 0.75rem;
 }
 
+/* Never show a “0” next to Panier / Cart (defensive for cached builds + layout) */
+.app-nav-link--cart:not(.app-nav-link--has-cart-items) .cart-badge {
+  display: none !important;
+}
+
+.app-nav-link__text {
+  display: inline;
+}
+
 .cart-badge {
   margin-left: 0.35rem;
   padding: 0 0.5rem;

@@ -226,21 +226,39 @@ ${message}
     return;
   }
 
-  const info = await t.sendMail({
+  /** Gmail: avoid replyTo === to when visitor uses the same inbox as the notify address */
+  const mailOpts = {
     from,
     to: notifyTo,
-    replyTo: visitorEmail,
     subject,
     text,
     html
-  });
-  // eslint-disable-next-line no-console
-  console.log(
-    '[email] Contact notification sent to %s (from visitor %s) messageId=%s',
-    notifyTo,
-    visitorEmail,
-    info.messageId
-  );
+  };
+  const vis = String(visitorEmail || '').toLowerCase();
+  const dest = String(notifyTo || '').toLowerCase();
+  if (vis && vis !== dest) {
+    mailOpts.replyTo = visitorEmail;
+  }
+
+  try {
+    const info = await t.sendMail(mailOpts);
+    // eslint-disable-next-line no-console
+    console.log(
+      '[email] Contact notification sent to %s (visitor %s) messageId=%s',
+      notifyTo,
+      visitorEmail,
+      info.messageId
+    );
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(
+      '[email] Contact sendMail failed:',
+      err && err.message,
+      err && err.response,
+      err && err.responseCode
+    );
+    throw err;
+  }
 }
 
 module.exports = {
