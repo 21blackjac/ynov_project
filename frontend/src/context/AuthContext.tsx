@@ -11,6 +11,7 @@ import {
   adminLogin as apiAdminLogin,
   register as apiRegister,
   updateProfile as apiUpdateProfile,
+  deleteMyAccount as apiDeleteMyAccount,
 } from '../api/auth';
 import type { User, UpdateProfilePayload } from '../api/auth';
 import { setAuthToken } from '../api/client';
@@ -21,9 +22,15 @@ interface AuthContextValue {
   error: string | null;
   login: (email: string, password: string) => Promise<void>;
   adminLogin: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    acceptPrivacyPolicy: boolean,
+  ) => Promise<void>;
   logout: () => void;
   updateProfile: (payload: UpdateProfilePayload) => Promise<void>;
+  deleteAccount: (confirmEmail: string) => Promise<void>;
   // Used to set session from an existing JWT (e.g. Clerk social login)
   setSessionFromToken: (token: string) => Promise<void>;
 }
@@ -71,10 +78,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function handleRegister(name: string, email: string, password: string) {
+  async function handleRegister(
+    name: string,
+    email: string,
+    password: string,
+    acceptPrivacyPolicy: boolean,
+  ) {
     setError(null);
     try {
-      await apiRegister(name, email, password);
+      await apiRegister(name, email, password, acceptPrivacyPolicy);
       // Do not set token or user — user must sign in on the login page
     } catch (err: unknown) {
       setAuthToken(null);
@@ -109,6 +121,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function handleDeleteAccount(confirmEmail: string) {
+    setError(null);
+    try {
+      await apiDeleteMyAccount(confirmEmail);
+      setAuthToken(null);
+      setUser(null);
+    } catch (err: unknown) {
+      setError(
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : 'Delete account failed',
+      );
+      throw err;
+    }
+  }
+
   function logout() {
     setAuthToken(null);
     setUser(null);
@@ -124,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     register: handleRegister,
     logout,
     updateProfile: handleUpdateProfile,
+    deleteAccount: handleDeleteAccount,
     setSessionFromToken: async (token: string) => {
       setError(null);
       try {

@@ -1,10 +1,12 @@
-import { apiClient } from './client';
+import { apiClient, API_BASE_URL, getAuthToken, setAuthToken } from './client';
+import { parseJwtPayload } from '../utils/jwt';
 
 export interface User {
   id: number;
   email: string;
   name: string;
   is_admin: boolean;
+  privacy_consent_at?: string | null;
 }
 
 export interface AuthResponse {
@@ -30,11 +32,17 @@ export function adminLogin(email: string, password: string) {
   return apiClient.post<AuthResponse>('/auth/admin-login', { email, password });
 }
 
-export function register(name: string, email: string, password: string) {
+export function register(
+  name: string,
+  email: string,
+  password: string,
+  acceptPrivacyPolicy: boolean,
+) {
   return apiClient.post<AuthResponse>('/auth/register', {
     name,
     email,
     password,
+    acceptPrivacyPolicy,
   });
 }
 
@@ -62,6 +70,50 @@ export function resetPassword(token: string, password: string) {
   return apiClient.post<{ message: string }>('/auth/reset-password', {
     token,
     password,
+  });
+}
+
+/** RGPD / Loi 09-08 — télécharge une copie JSON des données personnelles. */
+export async function downloadMyDataExport(): Promise<void> {
+  const token = getAuthToken();
+  if (!token) {
+    throw new Error('Not authenticated');
+  }
+  const res = await fetch(`${API_BASE_URL}/auth/me/data-export`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let err: { message?: string } = { message: 'Export failed' };
+    try {
+      err = JSON.parse(text);
+    } catch {
+      /* ignore */
+    }
+    if (res.status === 401 && token && err.message === 'Invalid or expired token') {
+      const payload = parseJwtPayload(token);
+      setAuthToken(null);
+      window.dispatchEvent(
+        new CustomEvent('auth:session-expired', {
+          detail: { wasAdmin: !!payload?.is_admin },
+        }),
+      );
+    }
+    throw err;
+  }
+  const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `my-data-export.json`;
+  a.rel = 'noopener';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function deleteMyAccount(confirmEmail: string) {
+  return apiClient.post<{ message: string }>('/auth/me/delete-account', {
+    confirmEmail,
   });
 }
 

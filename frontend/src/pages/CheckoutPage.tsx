@@ -85,6 +85,7 @@ export function CheckoutPage() {
   const [address, setAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [orderConsent, setOrderConsent] = useState(false);
 
   const payLabel = useMemo(() => {
     const n = Number(totalAmount);
@@ -107,6 +108,10 @@ export function CheckoutPage() {
     const inputKey = validateCheckoutInput(name, email, address);
     if (inputKey) {
       setError(t(inputKey));
+      return;
+    }
+    if (!orderConsent) {
+      setError(t('legal.checkoutConsentError'));
       return;
     }
 
@@ -148,6 +153,7 @@ export function CheckoutPage() {
         name: safeName,
         email: safeEmail,
         address: safeAddress,
+        processingConsent: true,
         items: items.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
@@ -210,6 +216,16 @@ export function CheckoutPage() {
                 rows={3}
                 required
               />
+            </label>
+
+            <label className="form-label form-label-checkbox">
+              <input
+                type="checkbox"
+                checked={orderConsent}
+                onChange={(e) => setOrderConsent(e.target.checked)}
+                required
+              />
+              <span>{t('legal.checkoutConsent')}</span>
             </label>
 
             <div className="checkout-section-title">{t('checkout.paymentSection')}</div>

@@ -25,6 +25,10 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { CheckoutSuccessToast } from './components/CheckoutSuccessToast';
 import { SessionExpiryWatcher } from './components/SessionExpiryWatcher';
+import { AppFooter } from './components/AppFooter';
+import { CookieBanner } from './components/CookieBanner';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
+import { LegalNoticePage } from './pages/LegalNoticePage';
 
 function ProtectedAdminDashboardRoute() {
   const { user, loading } = useAuth();
@@ -265,6 +269,8 @@ function App() {
                       <Route path="/" element={<ProductListPage />} />
                       <Route path="/services" element={<ServicesPage />} />
                       <Route path="/contact" element={<ContactPage />} />
+                      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                      <Route path="/legal" element={<LegalNoticePage />} />
                       <Route path="/product/:id" element={<ProductDetailPage />} />
                       <Route path="/cart" element={<CartPage />} />
                       <Route path="/checkout" element={<CheckoutPage />} />
@@ -290,6 +296,8 @@ function App() {
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                   </main>
+                  <AppFooter />
+                  <CookieBanner />
                 </div>
               </BrowserRouter>
             </CartProvider>

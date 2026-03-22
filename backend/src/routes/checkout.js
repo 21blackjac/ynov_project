@@ -58,6 +58,11 @@ function validateCheckoutPayload(body) {
     !DANGEROUS_CHARS_REGEX.test(addressRaw)
   ) ? addressRaw : null;
 
+  const processingConsent = body.processingConsent === true;
+  if (!processingConsent) {
+    errors.push('Order processing consent is required');
+  }
+
   const items = Array.isArray(body.items) ? body.items : [];
   if (!items.length) {
     errors.push('At least one item is required');

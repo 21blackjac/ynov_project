@@ -17,6 +17,7 @@ Full-stack web application for **selling web development packs** (sites vitrines
 - [API overview](#api-overview)
 - [Frontend routes](#frontend-routes)
 - [Admin access](#admin-access)
+- [Data protection & compliance](#data-protection--compliance)
 
 ---
 
@@ -248,6 +249,19 @@ Protected routes send `Authorization: Bearer <token>` (JWT from login or Clerk).
 | `/admin/products`   | Admin products (protected)    |
 | `/admin/orders`     | Admin orders (protected)       |
 | `/admin/users`      | Admin users (protected)        |
+
+---
+
+## Data protection & compliance
+
+The project includes technical and documentation measures aligned with **Morocco Law 09-08**, the **GDPR** (where applicable), and **ISO/IEC 27001** security themes (not a substitute for certification or legal advice):
+
+- **Privacy policy** (`/privacy`) and **legal notice** (`/legal`, linked in the footer) — update company details before production.
+- **Consent** for registration, checkout, and contact; optional `privacy_consent_at` on users (migration).
+- **Data subject rights**: JSON export (`GET /api/auth/me/data-export`) and account deletion with anonymization (`POST /api/auth/me/delete-account`) for non-admin users.
+- **Docs**: `docs/CONFORMITE_09_08_RGPD_ISO27001.md`, `docs/REGISTRE_TRAITEMENTS.md`, `docs/ISO27001_MESURES_TECHNIQUES.md`.
+
+Run **`npx knex migrate:latest`** in `backend/` after pulling to apply `privacy_consent_at`.
 
 ---
 

@@ -5,7 +5,7 @@ export interface ApiError {
   errors?: string[];
 }
 
-const API_BASE_URL = import.meta.env.PROD
+export const API_BASE_URL = import.meta.env.PROD
   ? '/api'
   : import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api';
 

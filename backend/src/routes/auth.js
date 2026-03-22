@@ -34,6 +34,17 @@ const adminLoginLimiter = rateLimit({
   }
 });
 
+/** Limit export / account deletion (sensitive personal-data operations). */
+const sensitiveDataLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: 'Too many data requests, please try again later'
+  }
+});
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$/;
 const DANGEROUS_CHARS_REGEX = /[<>"'`]/;
@@ -86,6 +97,13 @@ router.post('/register', async (req, res, next) => {
       return res.status(400).json({ message: 'Name is required' });
     }
 
+    const acceptPrivacyPolicy = req.body && req.body.acceptPrivacyPolicy === true;
+    if (!acceptPrivacyPolicy) {
+      return res.status(400).json({
+        message: 'Privacy policy acceptance is required'
+      });
+    }
+
     const existing = await db('users').where({ email: normalizedEmail }).first();
     if (existing) {
       return res.status(409).json({ message: 'Email is already registered' });
@@ -97,11 +115,12 @@ router.post('/register', async (req, res, next) => {
       email: normalizedEmail,
       password_hash,
       name: normalizedName,
-      is_admin: 0
+      is_admin: 0,
+      privacy_consent_at: db.fn.now()
     });
 
     const user = await db('users')
-      .select('id', 'email', 'name', 'is_admin')
+      .select('id', 'email', 'name', 'is_admin', 'privacy_consent_at')
       .where({ id })
       .first();
 
@@ -322,7 +341,7 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const user = await db('users')
-      .select('id', 'email', 'name', 'is_admin')
+      .select('id', 'email', 'name', 'is_admin', 'privacy_consent_at')
       .where({ id: req.user.id })
       .first();
 
@@ -331,6 +350,112 @@ router.get('/me', requireAuth, async (req, res, next) => {
     }
 
     res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GDPR Art. 15 / Loi 09-08 — copy of personal data (structured JSON).
+ */
+router.get('/me/data-export', requireAuth, sensitiveDataLimiter, async (req, res, next) => {
+  try {
+    const user = await db('users').where({ id: req.user.id }).first();
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const email = user.email.toLowerCase();
+    const orders = await db('orders')
+      .where({ user_id: user.id })
+      .orWhereRaw('LOWER(customer_email) = ?', [email])
+      .select('*')
+      .orderBy('id', 'desc');
+
+    const orderIds = orders.map((o) => o.id);
+    let orderItems = [];
+    if (orderIds.length) {
+      orderItems = await db('order_items').whereIn('order_id', orderIds).select('*');
+    }
+
+    const contacts = await db('contacts')
+      .whereRaw('LOWER(email) = ?', [email])
+      .select('*')
+      .orderBy('id', 'desc');
+
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      legalBasis:
+        'RGPD art. 15 (droit d’accès) / Loi 09-08 (Maroc) — copie des données',
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        is_admin: !!user.is_admin,
+        clerk_id: user.clerk_id || null,
+        created_at: user.created_at,
+        privacy_consent_at: user.privacy_consent_at || null
+      },
+      orders,
+      order_items: orderItems,
+      contacts: contacts
+    };
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="my-data-export-${user.id}.json"`
+    );
+    res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GDPR Art. 17 / Loi 09-08 — erase personal data (non-admin accounts).
+ * Orders are anonymized where required for accounting traceability.
+ */
+router.post('/me/delete-account', requireAuth, sensitiveDataLimiter, async (req, res, next) => {
+  try {
+    const { confirmEmail } = req.body || {};
+    const normalized = normalizeEmail(confirmEmail);
+    const user = await db('users').where({ id: req.user.id }).first();
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    if (user.is_admin) {
+      return res.status(403).json({
+        message: 'Admin accounts cannot be deleted through this interface'
+      });
+    }
+    if (normalized !== user.email) {
+      return res.status(400).json({
+        message: 'Confirmation email does not match account email'
+      });
+    }
+
+    const email = user.email.toLowerCase();
+    const ghostEmail = `deleted_${user.id}_${Date.now()}@invalid.local`;
+
+    await db.transaction(async (trx) => {
+      await trx('orders')
+        .where({ user_id: user.id })
+        .orWhereRaw('LOWER(customer_email) = ?', [email])
+        .update({
+          user_id: null,
+          customer_name: '[Deleted]',
+          customer_email: ghostEmail,
+          customer_address: '[Deleted]'
+        });
+      await trx('contacts').whereRaw('LOWER(email) = ?', [email]).del();
+      await trx('users').where({ id: user.id }).del();
+    });
+
+    res.json({
+      message:
+        'Account closed; personal data in orders and messages have been deleted or anonymized'
+    });
   } catch (err) {
     next(err);
   }
@@ -420,9 +545,11 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
         }
 
         // Link Clerk account safely
-        await db('users')
-          .where({ id: emailUser.id })
-          .update({ clerk_id: clerkId });
+        const linkUpdates = { clerk_id: clerkId };
+        if (!emailUser.privacy_consent_at) {
+          linkUpdates.privacy_consent_at = db.fn.now();
+        }
+        await db('users').where({ id: emailUser.id }).update(linkUpdates);
 
         user = await db('users')
           .select('id', 'email', 'name', 'is_admin')
@@ -441,6 +568,7 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
         ),
         name,
         is_admin: 0,
+        privacy_consent_at: db.fn.now()
       });
 
       user = await db('users')
@@ -531,7 +659,7 @@ router.put('/me', requireAuth, async (req, res, next) => {
     await db('users').where({ id: req.user.id }).update(updates);
 
     const updatedUser = await db('users')
-      .select('id', 'email', 'name', 'is_admin')
+      .select('id', 'email', 'name', 'is_admin', 'privacy_consent_at')
       .where({ id: req.user.id })
       .first();
 

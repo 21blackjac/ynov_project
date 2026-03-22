@@ -16,6 +16,7 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const navigate = useNavigate();
   const { t } = useI18n();
 
@@ -81,7 +82,7 @@ export function RegisterPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await register(name, email, password);
+      await register(name, email, password, acceptPrivacy);
       navigate('/login', { replace: true });
     } catch {
       // error already set in context
@@ -148,6 +149,18 @@ export function RegisterPage() {
               autoComplete="new-password"
             />
             <PasswordStrengthMeter password={password} />
+          </label>
+          <label className="form-label form-label-checkbox">
+            <input
+              type="checkbox"
+              checked={acceptPrivacy}
+              onChange={(e) => setAcceptPrivacy(e.target.checked)}
+              required
+            />
+            <span>
+              {t('legal.registerConsentPrefix')}{' '}
+              <Link to="/privacy"> {t('legal.registerConsentLink')} </Link>
+            </span>
           </label>
           {error && (
             <div className="form-error">

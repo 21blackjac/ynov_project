@@ -1778,3 +1778,140 @@
 [data-theme="light"] .password-strength-meter__hint {
   color: #64748b;
 }
+
+/* Footer & legal / RGPD */
+.app-footer {
+  border-top: 1px solid var(--header-border);
+  padding: 1.25rem 1.5rem 2rem;
+  margin-top: auto;
+}
+
+.app-footer-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.app-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.app-footer-nav a {
+  color: var(--nav-link-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.app-footer-nav a:hover {
+  color: var(--app-text);
+}
+
+.app-footer-sep {
+  color: var(--app-text-muted);
+  user-select: none;
+}
+
+.app-footer-note {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--app-text-muted);
+  line-height: 1.4;
+  max-width: 42rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.legal-page .legal-disclaimer {
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+  margin-bottom: 1.5rem;
+  max-width: 42rem;
+}
+
+.legal-article {
+  max-width: 42rem;
+  text-align: left;
+}
+
+.legal-section {
+  margin-bottom: 2rem;
+}
+
+.legal-section h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+  color: var(--app-brand);
+}
+
+.legal-section p {
+  margin-bottom: 0.65rem;
+  line-height: 1.55;
+  color: var(--app-text);
+  font-size: 0.95rem;
+}
+
+.cookie-banner {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  padding: 0.75rem 1rem;
+  background: rgba(15, 23, 42, 0.95);
+  border-top: 1px solid var(--card-border);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.cookie-banner-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cookie-banner-text {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--app-text);
+  flex: 1;
+  min-width: 200px;
+}
+
+.cookie-banner-text a {
+  color: var(--nav-link-hover);
+}
+
+.cookie-banner-btn {
+  flex-shrink: 0;
+}
+
+.profile-delete-block {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--card-border);
+}
+
+.profile-delete-heading {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.profile-delete-hint {
+  margin-bottom: 1rem !important;
+}
+
+.profile-delete-btn {
+  margin-top: 0.75rem;
+}
+
+[data-theme="light"] .cookie-banner {
+  background: rgba(248, 250, 252, 0.98);
+}

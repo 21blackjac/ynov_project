@@ -42,6 +42,11 @@ function validateContact(body) {
     !DANGEROUS_CHARS_REGEX.test(emailRaw)
   ) ? emailRaw : null;
 
+  const contactConsent = body.contactConsent === true;
+  if (!contactConsent) {
+    errors.push('Contact form consent is required');
+  }
+
   const messageRaw = normalizeText(body.message);
   if (messageRaw.length < 10) errors.push('Message must be at least 10 characters');
   else if (messageRaw.length > MAX_MESSAGE) errors.push('Message is too long');

@@ -44,6 +44,14 @@ const EXACT: Partial<Record<string, MessageKey>> = {
   'Current password is required to change password': 'errors.auth.currentPasswordRequired',
   'No valid fields to update': 'errors.auth.noFieldsToUpdate',
   'New password must be at least 6 characters': 'errors.auth.newPasswordMin',
+
+  'Privacy policy acceptance is required': 'errors.api.privacyRequired',
+  'Order processing consent is required': 'errors.api.orderConsentRequired',
+  'Contact form consent is required': 'errors.api.contactConsentRequired',
+  'Confirmation email does not match account email': 'errors.auth.emailConfirmMismatch',
+  'Admin accounts cannot be deleted through this interface':
+    'errors.auth.adminDeleteBlocked',
+  'Too many data requests, please try again later': 'errors.auth.dataRequestsRateLimit',
 };
 
 /**

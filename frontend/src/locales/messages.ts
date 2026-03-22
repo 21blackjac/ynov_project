@@ -54,6 +54,68 @@ export const en = {
   'auth.sessionExpiredNotice':
     'Your session has expired for security. Please sign in again.',
 
+  'footer.privacy': 'Privacy & data',
+  'footer.legal': 'Legal notice',
+  'footer.complianceNote':
+    'Personal data is processed in line with Law 09-08 (MA), GDPR where applicable, and security practices aligned with ISO/IEC 27001.',
+
+  'cookie.bannerText':
+    'We use essential cookies for the site to work (session, security, cart). See our privacy policy for details.',
+  'cookie.learnMore': 'Learn more',
+  'cookie.accept': 'OK',
+
+  'legal.privacyTitle': 'Privacy & personal data protection',
+  'legal.noticeTitle': 'Legal notice',
+  'legal.disclaimer':
+    'This information is provided for transparency. For production, have it reviewed by qualified legal counsel.',
+  'legal.registerConsentPrefix': 'I have read and accept the',
+  'legal.registerConsentLink': 'privacy policy',
+  'legal.checkoutConsent':
+    'I agree to the processing of my personal data necessary to process and deliver this order (performance of the contract).',
+  'legal.checkoutConsentError':
+    'Please accept the data processing terms to continue with checkout.',
+  'legal.contactConsent':
+    'I agree to the processing of my data to handle and respond to this message.',
+  'legal.contactConsentError': 'Please accept the contact form privacy terms to send your message.',
+
+  'contact.title': 'Contact',
+  'contact.subtitle': 'Have a project or a question? Send us a message.',
+  'contact.name': 'Name',
+  'contact.email': 'Email',
+  'contact.message': 'Message',
+  'contact.send': 'Send',
+  'contact.sending': 'Sending…',
+  'contact.success': 'Thank you — we will get back to you shortly.',
+
+  'profile.title': 'Your profile',
+  'profile.subtitle': 'Update your account details and password.',
+  'profile.email': 'Email',
+  'profile.name': 'Name',
+  'profile.passwordSection': 'Change password (optional)',
+  'profile.currentPassword': 'Current password',
+  'profile.newPassword': 'New password',
+  'profile.confirmPassword': 'Confirm new password',
+  'profile.save': 'Save changes',
+  'profile.saving': 'Saving…',
+  'profile.success': 'Profile updated successfully.',
+  'profile.fillPasswordFields': 'To change your password, fill in all password fields.',
+  'profile.passwordMismatch': 'New password and confirmation do not match.',
+  'profile.mustSignIn': 'You must be signed in to view your profile.',
+  'profile.gdprTitle': 'Your personal data',
+  'profile.gdprSubtitle':
+    'Export a copy of your data (right of access / portability) or request account deletion (right to erasure), except for admin accounts.',
+  'profile.exportBtn': 'Download my data (JSON)',
+  'profile.exporting': 'Preparing download…',
+  'profile.exportSuccess': 'Download started.',
+  'profile.deleteTitle': 'Delete account',
+  'profile.deleteHint':
+    'This permanently deletes your account and anonymizes personal data in past orders. Type your email below to confirm.',
+  'profile.deleteConfirmLabel': 'Confirm your email',
+  'profile.deleteBtn': 'Delete my account permanently',
+  'profile.deleting': 'Deleting…',
+  'profile.adminNoDelete':
+    'Administrator accounts cannot be deleted from this screen. Contact the data controller.',
+
   'pwd.label.weak': 'Weak',
   'pwd.label.fair': 'Fair',
   'pwd.label.good': 'Good',
@@ -126,6 +188,9 @@ export const en = {
   'errors.api.invalidItemOrStock': 'Invalid item or insufficient stock',
   'errors.api.invalidPrice': 'Product {name} has invalid price configuration',
   'errors.api.amountZero': 'Amount must be greater than zero',
+  'errors.api.privacyRequired': 'Privacy policy acceptance is required',
+  'errors.api.orderConsentRequired': 'Order processing consent is required',
+  'errors.api.contactConsentRequired': 'Contact form consent is required',
 
   'errors.auth.loginFailed': 'Login failed',
   'errors.auth.registerFailed': 'Registration failed',
@@ -145,6 +210,10 @@ export const en = {
   'errors.auth.currentPasswordRequired': 'Current password is required to change password',
   'errors.auth.noFieldsToUpdate': 'No valid fields to update',
   'errors.auth.newPasswordMin': 'New password must be at least 6 characters',
+  'errors.auth.emailConfirmMismatch': 'Confirmation email does not match account email',
+  'errors.auth.adminDeleteBlocked':
+    'Admin accounts cannot be deleted through this interface',
+  'errors.auth.dataRequestsRateLimit': 'Too many data requests, please try again later',
 } as const;
 
 export const fr: Record<MessageKey, string> = {
@@ -199,6 +268,69 @@ export const fr: Record<MessageKey, string> = {
   'auth.logInFooter': 'Se connecter',
   'auth.sessionExpiredNotice':
     'Votre session a expiré pour des raisons de sécurité. Veuillez vous reconnecter.',
+
+  'footer.privacy': 'Confidentialité',
+  'footer.legal': 'Mentions légales',
+  'footer.complianceNote':
+    'Les données personnelles sont traitées conformément à la loi 09-08 (MA), au RGPD lorsqu’il s’applique, et à des pratiques de sécurité alignées sur la norme ISO/IEC 27001.',
+
+  'cookie.bannerText':
+    'Nous utilisons des cookies nécessaires au fonctionnement du site (session, sécurité, panier). Voir la politique de confidentialité.',
+  'cookie.learnMore': 'En savoir plus',
+  'cookie.accept': 'OK',
+
+  'legal.privacyTitle': 'Confidentialité et protection des données',
+  'legal.noticeTitle': 'Mentions légales',
+  'legal.disclaimer':
+    'Ces informations sont fournies à titre de transparence. Pour la production, faites valider par un conseil juridique qualifié.',
+  'legal.registerConsentPrefix': 'J’ai lu et j’accepte la',
+  'legal.registerConsentLink': 'politique de confidentialité',
+  'legal.checkoutConsent':
+    'J’accepte le traitement de mes données personnelles nécessaires à la commande et à la livraison (exécution du contrat).',
+  'legal.checkoutConsentError':
+    'Veuillez accepter les conditions de traitement des données pour continuer le paiement.',
+  'legal.contactConsent':
+    'J’accepte le traitement de mes données pour traiter et répondre à ce message.',
+  'legal.contactConsentError':
+    'Veuillez accepter les conditions du formulaire de contact pour envoyer votre message.',
+
+  'contact.title': 'Contact',
+  'contact.subtitle': 'Vous avez un projet ou une question ? Envoyez‑nous un message.',
+  'contact.name': 'Nom',
+  'contact.email': 'E-mail',
+  'contact.message': 'Message',
+  'contact.send': 'Envoyer',
+  'contact.sending': 'Envoi…',
+  'contact.success': 'Merci pour votre message, nous reviendrons vers vous rapidement.',
+
+  'profile.title': 'Votre profil',
+  'profile.subtitle': 'Mettez à jour vos informations et votre mot de passe.',
+  'profile.email': 'E-mail',
+  'profile.name': 'Nom',
+  'profile.passwordSection': 'Changer le mot de passe (optionnel)',
+  'profile.currentPassword': 'Mot de passe actuel',
+  'profile.newPassword': 'Nouveau mot de passe',
+  'profile.confirmPassword': 'Confirmer le nouveau mot de passe',
+  'profile.save': 'Enregistrer',
+  'profile.saving': 'Enregistrement…',
+  'profile.success': 'Profil mis à jour.',
+  'profile.fillPasswordFields': 'Pour changer le mot de passe, remplissez tous les champs.',
+  'profile.passwordMismatch': 'Le nouveau mot de passe et la confirmation ne correspondent pas.',
+  'profile.mustSignIn': 'Connectez-vous pour accéder à votre profil.',
+  'profile.gdprTitle': 'Vos données personnelles',
+  'profile.gdprSubtitle':
+    'Téléchargez une copie de vos données (accès / portabilité) ou demandez la suppression du compte (effacement), sauf pour les comptes administrateurs.',
+  'profile.exportBtn': 'Télécharger mes données (JSON)',
+  'profile.exporting': 'Préparation du fichier…',
+  'profile.exportSuccess': 'Téléchargement lancé.',
+  'profile.deleteTitle': 'Supprimer le compte',
+  'profile.deleteHint':
+    'Cette action supprime définitivement votre compte et anonymise les données personnelles dans les commandes passées. Saisissez votre e-mail pour confirmer.',
+  'profile.deleteConfirmLabel': 'Confirmez votre e-mail',
+  'profile.deleteBtn': 'Supprimer définitivement mon compte',
+  'profile.deleting': 'Suppression…',
+  'profile.adminNoDelete':
+    'Les comptes administrateurs ne peuvent pas être supprimés depuis cet écran. Contactez le responsable du traitement.',
 
   'pwd.label.weak': 'Faible',
   'pwd.label.fair': 'Moyen',
@@ -273,6 +405,9 @@ export const fr: Record<MessageKey, string> = {
   'errors.api.invalidItemOrStock': 'Article invalide ou stock insuffisant',
   'errors.api.invalidPrice': 'Le produit {name} a une configuration de prix invalide',
   'errors.api.amountZero': 'Le montant doit être supérieur à zéro',
+  'errors.api.privacyRequired': 'L’acceptation de la politique de confidentialité est requise',
+  'errors.api.orderConsentRequired': 'Le consentement au traitement de la commande est requis',
+  'errors.api.contactConsentRequired': 'Le consentement du formulaire de contact est requis',
 
   'errors.auth.loginFailed': 'Échec de la connexion',
   'errors.auth.registerFailed': 'Échec de l’inscription',
@@ -292,4 +427,8 @@ export const fr: Record<MessageKey, string> = {
   'errors.auth.currentPasswordRequired': 'Le mot de passe actuel est requis pour le modifier',
   'errors.auth.noFieldsToUpdate': 'Aucun champ valide à mettre à jour',
   'errors.auth.newPasswordMin': 'Le nouveau mot de passe doit contenir au moins 6 caractères',
+  'errors.auth.emailConfirmMismatch': 'L’e-mail de confirmation ne correspond pas au compte',
+  'errors.auth.adminDeleteBlocked':
+    'Les comptes administrateurs ne peuvent pas être supprimés via cette interface',
+  'errors.auth.dataRequestsRateLimit': 'Trop de demandes de données, réessayez plus tard',
 };

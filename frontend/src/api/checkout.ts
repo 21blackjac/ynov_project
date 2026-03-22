@@ -10,6 +10,8 @@ export interface CheckoutPayload {
   email: string;
   address: string;
   items: CheckoutItem[];
+  /** Consentement au traitement des données pour la commande (RGPD / Loi 09-08). */
+  processingConsent: boolean;
 }
 
 export interface CheckoutOrderItem {
