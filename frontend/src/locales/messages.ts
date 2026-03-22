@@ -20,6 +20,7 @@ export const en = {
   'lang.fr': 'FR',
 
   'productList.title': 'Discover products',
+  'productList.heroKicker': 'Catalog',
   'productList.subtitle': 'Browse the catalog and add items to your cart.',
   'productList.searchPlaceholder': 'Search products…',
   'productList.search': 'Search',
@@ -144,7 +145,7 @@ export const en = {
   'checkout.cartEmpty': 'Your cart is empty. Add items before checking out.',
   'checkout.successToast': 'Your order has been placed successfully. You will receive an email with your order details.',
   'checkout.successToastWithOrder':
-    'Your order #{order} has been placed successfully. You will receive an email with your order details.',
+    'Your order has been placed successfully. You will receive an email with your order details.',
   'checkout.successDismiss': 'Dismiss',
 
   'checkout.val.nameRequired': 'Full name is required',
@@ -245,6 +246,7 @@ export const fr: Record<MessageKey, string> = {
   'lang.fr': 'FR',
 
   'productList.title': 'Découvrir les produits',
+  'productList.heroKicker': 'Catalogue',
   'productList.subtitle': 'Parcourez le catalogue et ajoutez des articles au panier.',
   'productList.searchPlaceholder': 'Rechercher des produits…',
   'productList.search': 'Rechercher',
