@@ -2,6 +2,12 @@ const nodemailer = require('nodemailer');
 
 let transporter;
 
+/** Gmail app passwords are 16 chars without spaces — strip spaces from pasted values. */
+function normalizeSmtpPassword(pass) {
+  if (typeof pass !== 'string') return '';
+  return pass.replace(/\s/g, '');
+}
+
 function getTransporter() {
   if (transporter) return transporter;
 
@@ -21,11 +27,23 @@ function getTransporter() {
     return null;
   }
 
+  const port = Number(SMTP_PORT);
+  const secure = port === 465;
+  const pass = normalizeSmtpPassword(SMTP_PASS);
+
+  if (/gmail\.com/i.test(SMTP_HOST) && (!SMTP_USER || !pass)) {
+    console.warn(
+      '[email] Gmail SMTP needs SMTP_USER + SMTP_PASS (Google App Password with 2FA).'
+    );
+  }
+
   transporter = nodemailer.createTransport({
     host: SMTP_HOST,
-    port: Number(SMTP_PORT),
-    secure: Number(SMTP_PORT) === 465,
-    auth: SMTP_USER && SMTP_PASS ? { user: SMTP_USER, pass: SMTP_PASS } : undefined
+    port,
+    secure,
+    // Port 587: STARTTLS — helps Gmail / many providers
+    ...(!secure ? { requireTLS: true } : {}),
+    auth: SMTP_USER && pass ? { user: SMTP_USER, pass } : undefined
   });
 
   return transporter;
@@ -46,13 +64,15 @@ async function sendPasswordResetEmail(to, resetUrl) {
     return;
   }
 
-  await t.sendMail({
+  const info = await t.sendMail({
     from,
     to,
     subject,
     text,
     html
   });
+  // eslint-disable-next-line no-console
+  console.log('[email] Password reset sent to %s messageId=%s', to, info.messageId);
 }
 
 function escapeHtml(s) {
@@ -138,13 +158,20 @@ async function sendOrderConfirmationEmail(to, orderDetails) {
     return;
   }
 
-  await t.sendMail({
+  const info = await t.sendMail({
     from,
     to,
     subject,
     text,
     html
   });
+  // eslint-disable-next-line no-console
+  console.log(
+    '[email] Order confirmation sent to %s order #%s messageId=%s',
+    to,
+    orderId,
+    info.messageId
+  );
 }
 
 module.exports = {
