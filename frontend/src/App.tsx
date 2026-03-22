@@ -181,6 +181,7 @@ function AppHeader() {
               data-cart-qty={cartQty}
             >
               <span className="app-nav-link__text">{t('nav.cart')}</span>
+              {/* Never use `cartQty && <Badge/>` — when qty is 0, React prints "0". */}
               {showCartBadge ? (
                 <span className="cart-badge" aria-label={`${cartQty} in cart`}>
                   {cartQty}

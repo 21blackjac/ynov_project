@@ -934,10 +934,14 @@ body:has(.checkout-success-toast) .app-toast {
   display: flex;
   gap: 1rem;
   align-items: center;
+  /* Hides stray "0" text nodes from legacy `cartQty && …` (React renders 0 as text) */
+  font-size: 0;
+  line-height: 1;
 }
 
 .app-nav-link {
   font-size: 0.9rem;
+  line-height: normal;
   color: var(--nav-link);
 }
 
