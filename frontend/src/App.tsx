@@ -1,5 +1,5 @@
 import './App.css';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -123,16 +123,33 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function AdminAreaSessionGuard() {
   const { user, logout, loading } = useAuth();
   const location = useLocation();
+  const isAdminUser = !!user?.is_admin;
 
-  useEffect(() => {
-    if (loading || !user?.is_admin) {
+  const expireAdminSessionIfOutsideAdmin = useCallback(() => {
+    if (loading || !isAdminUser) {
       return;
     }
-
-    if (!location.pathname.startsWith('/admin')) {
+    if (!window.location.pathname.startsWith('/admin')) {
       logout();
     }
-  }, [loading, user, location.pathname, logout]);
+  }, [loading, isAdminUser, logout]);
+
+  useEffect(() => {
+    expireAdminSessionIfOutsideAdmin();
+  }, [location.pathname, expireAdminSessionIfOutsideAdmin]);
+
+  useEffect(() => {
+    const handleHistoryOrRestore = () => {
+      expireAdminSessionIfOutsideAdmin();
+    };
+
+    window.addEventListener('popstate', handleHistoryOrRestore);
+    window.addEventListener('pageshow', handleHistoryOrRestore);
+    return () => {
+      window.removeEventListener('popstate', handleHistoryOrRestore);
+      window.removeEventListener('pageshow', handleHistoryOrRestore);
+    };
+  }, [expireAdminSessionIfOutsideAdmin]);
 
   return null;
 }
