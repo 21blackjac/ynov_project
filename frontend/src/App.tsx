@@ -1,6 +1,6 @@
 import './App.css';
 import { type ReactNode, useEffect, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -123,7 +123,6 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function AdminAreaSessionGuard() {
   const { user, logout, loading } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
 
   useEffect(() => {
     if (loading || !user?.is_admin) {
@@ -132,9 +131,8 @@ function AdminAreaSessionGuard() {
 
     if (!location.pathname.startsWith('/admin')) {
       logout();
-      navigate('/admin/login', { replace: true, state: { sessionExpired: true } });
     }
-  }, [loading, user, location.pathname, logout, navigate]);
+  }, [loading, user, location.pathname, logout]);
 
   return null;
 }
