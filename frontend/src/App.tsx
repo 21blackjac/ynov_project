@@ -1,5 +1,5 @@
 import './App.css';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -124,6 +124,7 @@ function AdminAreaSessionGuard() {
   const { user, logout, loading } = useAuth();
   const location = useLocation();
   const isAdminUser = !!user?.is_admin;
+  const previousPathRef = useRef(location.pathname);
 
   const expireAdminSessionIfOutsideAdmin = useCallback(() => {
     if (loading || !isAdminUser) {
@@ -136,6 +137,16 @@ function AdminAreaSessionGuard() {
 
   useEffect(() => {
     expireAdminSessionIfOutsideAdmin();
+    const prevPath = previousPathRef.current;
+    const currentPath = location.pathname;
+    const wasInAdmin = prevPath.startsWith('/admin');
+    const isInAdmin = currentPath.startsWith('/admin');
+
+    if (isAdminUser && wasInAdmin !== isInAdmin) {
+      logout();
+    }
+
+    previousPathRef.current = currentPath;
   }, [location.pathname, expireAdminSessionIfOutsideAdmin]);
 
   useEffect(() => {
