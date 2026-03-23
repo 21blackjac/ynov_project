@@ -1,6 +1,6 @@
 import './App.css';
 import { type ReactNode, useEffect, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -118,6 +118,25 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   }
 
   return children;
+}
+
+function AdminAreaSessionGuard() {
+  const { user, logout, loading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (loading || !user?.is_admin) {
+      return;
+    }
+
+    if (!location.pathname.startsWith('/admin')) {
+      logout();
+      navigate('/admin/login', { replace: true, state: { sessionExpired: true } });
+    }
+  }, [loading, user, location.pathname, logout, navigate]);
+
+  return null;
 }
 
 const LIGHT_MODE_HINT_KEY = 'light_mode_hint_seen';
@@ -333,6 +352,7 @@ function App() {
             <CartProvider>
               <BrowserRouter>
                 <div className="app-shell">
+                  <AdminAreaSessionGuard />
                   <AppHeader />
                   <SessionExpiryWatcher />
                   <CheckoutSuccessToast />
