@@ -8,6 +8,7 @@ import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { useI18n } from '../context/I18nContext';
 import { translateApiError } from '../utils/translateApiError';
 import { API_BASE_URL } from '../api/client';
+import { evaluatePasswordStrength } from '../utils/passwordStrength';
 
 export function RegisterPage() {
   const { register, error, setSessionFromToken } = useAuth();
@@ -18,8 +19,11 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
+  const [passwordStrengthError, setPasswordStrengthError] = useState('');
   const navigate = useNavigate();
   const { t } = useI18n();
+  const passwordStrength = evaluatePasswordStrength(password);
+  const isPasswordWeak = password.length > 0 && passwordStrength.score < 2;
 
   const CLERK_OAUTH_RETURN_KEY = 'clerk_oauth_return';
 
@@ -79,6 +83,11 @@ export function RegisterPage() {
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (passwordStrength.score < 2) {
+      setPasswordStrengthError(t('auth.passwordTooWeak'));
+      return;
+    }
+    setPasswordStrengthError('');
     setSubmitting(true);
     try {
       await register(name, email, password, acceptPrivacy);
@@ -142,7 +151,12 @@ export function RegisterPage() {
               type="password"
               className="form-input"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (passwordStrengthError) {
+                  setPasswordStrengthError('');
+                }
+              }}
               required
               minLength={6}
               autoComplete="new-password"
@@ -161,6 +175,11 @@ export function RegisterPage() {
               <Link to="/privacy"> {t('legal.registerConsentLink')} </Link>
             </span>
           </label>
+          {passwordStrengthError && (
+            <div className="form-error">
+              {passwordStrengthError}
+            </div>
+          )}
           {error && (
             <div className="form-error">
               {translateApiError({ message: error }, t)}
@@ -169,7 +188,7 @@ export function RegisterPage() {
           <button
             type="submit"
             className="primary-button"
-            disabled={submitting}
+            disabled={submitting || isPasswordWeak}
           >
             {submitting ? t('auth.creatingAccount') : t('auth.createAccount')}
           </button>

@@ -61,6 +61,7 @@ export const en = {
   'auth.register.title': 'Register',
   'auth.creatingAccount': 'Creating account…',
   'auth.createAccount': 'Create account',
+  'auth.passwordTooWeak': 'Password is too weak. Use at least a medium strength password.',
   'auth.haveAccount': 'Already have an account?',
   'auth.logInFooter': 'Log in',
   'auth.sessionExpiredNotice':
@@ -299,6 +300,8 @@ export const fr: Record<MessageKey, string> = {
   'auth.register.title': 'Inscription',
   'auth.creatingAccount': 'Création du compte…',
   'auth.createAccount': 'Créer un compte',
+  'auth.passwordTooWeak':
+    'Mot de passe trop faible. Utilisez au minimum un mot de passe de niveau moyen.',
   'auth.haveAccount': 'Déjà un compte ?',
   'auth.logInFooter': 'Se connecter',
   'auth.sessionExpiredNotice':
