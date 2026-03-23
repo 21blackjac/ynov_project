@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -14,9 +14,14 @@ export function AdminLoginPage() {
   const sessionExpired = !!(location.state as { sessionExpired?: boolean } | null)
     ?.sessionExpired;
   const { t } = useI18n();
+  const hasHandledInitialSession = useRef(false);
 
   useEffect(() => {
-    if (!loading && user) {
+    if (loading || hasHandledInitialSession.current) {
+      return;
+    }
+    hasHandledInitialSession.current = true;
+    if (user) {
       logout();
     }
   }, [loading, user, logout]);
