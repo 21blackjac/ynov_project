@@ -213,6 +213,8 @@ export const en = {
   'errors.auth.invalidEmailOrPassword': 'Invalid email or password',
   'errors.auth.emailTaken': 'Email is already registered',
   'errors.auth.passwordMinRegister': 'Password must be at least 6 characters',
+  'errors.auth.passwordTooWeak':
+    'Password is too weak. Use at least a medium strength password.',
   'errors.auth.invalidEmail': 'Invalid email',
   'errors.auth.nameMinRegister': 'Name must be at least 2 characters',
   'errors.auth.rateLimitLogin': 'Too many login attempts, please try again later',
@@ -455,6 +457,8 @@ export const fr: Record<MessageKey, string> = {
   'errors.auth.invalidEmailOrPassword': 'E-mail ou mot de passe invalide',
   'errors.auth.emailTaken': 'Cette adresse e-mail est déjà enregistrée',
   'errors.auth.passwordMinRegister': 'Le mot de passe doit contenir au moins 6 caractères',
+  'errors.auth.passwordTooWeak':
+    'Mot de passe trop faible. Utilisez au minimum un mot de passe de niveau moyen.',
   'errors.auth.invalidEmail': 'E-mail invalide',
   'errors.auth.nameMinRegister': 'Le nom doit contenir au moins 2 caractères',
   'errors.auth.rateLimitLogin': 'Trop de tentatives de connexion, réessayez plus tard',

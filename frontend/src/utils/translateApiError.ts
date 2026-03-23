@@ -34,6 +34,8 @@ const EXACT: Partial<Record<string, MessageKey>> = {
   'Invalid email or password': 'errors.auth.invalidEmailOrPassword',
   'Email is already registered': 'errors.auth.emailTaken',
   'Password must be at least 6 characters': 'errors.auth.passwordMinRegister',
+  'Password is too weak. Use at least a medium strength password':
+    'errors.auth.passwordTooWeak',
   'Invalid email': 'errors.auth.invalidEmail',
   'Name must be at least 2 characters': 'errors.auth.nameMinRegister',
   'Too many login attempts, please try again later': 'errors.auth.rateLimitLogin',
