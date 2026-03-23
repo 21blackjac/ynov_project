@@ -110,7 +110,7 @@ router.post('/', authOptional, async (req, res, next) => {
     const productIds = [...new Set(value.items.map((i) => i.productId))];
     const products = await db('products')
       .whereIn('id', productIds)
-      .select('id', 'name', 'price', 'stock');
+      .select('id', 'name', 'price', 'stock', 'image_url');
 
     if (products.length !== productIds.length) {
       return res.status(400).json({
@@ -177,6 +177,7 @@ router.post('/', authOptional, async (req, res, next) => {
       return {
         product_id: product.id,
         name: product.name,
+        image_url: product.image_url || null,
         quantity: item.quantity,
         unit_price: Number(Number(product.price) % 1 === 0 ? Number(product.price) : Number(product.price).toFixed(2)),
         line_total: Number(Number(product.price) % 1 === 0 ? Number(product.price) : Number(product.price).toFixed(2)) * item.quantity
@@ -191,6 +192,7 @@ router.post('/', authOptional, async (req, res, next) => {
         totalAmount,
         items: summaryItems.map((row) => ({
           name: row.name,
+          image_url: row.image_url,
           quantity: row.quantity,
           unit_price: row.unit_price,
           line_total: row.line_total
