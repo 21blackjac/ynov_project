@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 
 export function AdminLoginPage() {
-  const { adminLogin, error } = useAuth();
+  const { adminLogin, error, user, loading, logout } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -14,6 +14,12 @@ export function AdminLoginPage() {
   const sessionExpired = !!(location.state as { sessionExpired?: boolean } | null)
     ?.sessionExpired;
   const { t } = useI18n();
+
+  useEffect(() => {
+    if (!loading && user) {
+      logout();
+    }
+  }, [loading, user, logout]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
