@@ -314,7 +314,7 @@ function AppHeader() {
             <Link to="/login" className="app-nav-link">
               {t('nav.signIn')}
             </Link>
-            <Link to="/register" className="app-nav-link" style={{ marginLeft: '10px' }}>
+            <Link to="/register" className="app-nav-link">
               {t('nav.register')}
             </Link>
           </div>
