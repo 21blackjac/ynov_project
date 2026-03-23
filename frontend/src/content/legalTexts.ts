@@ -201,11 +201,11 @@ const legalEn: LegalSection[] = [
     id: 'publisher',
     title: 'Publisher',
     body: [
-      'Company name: [to be configured in deployment]',
-      'Legal form: [e.g. SARL / SAS / auto-entrepreneur]',
-      'Registered office: [address]',
-      'Contact email: [email]',
-      'Publication director: [name]',
+      'Company name: Ytech space',
+      'Legal form: SAS',
+      'Registered office: Casablanca, Morocco',
+      'Contact email: info@ytechspace.com',
+      'Publication director: Mustapha Chaiq',
     ],
   },
   {
@@ -230,11 +230,11 @@ const legalFr: LegalSection[] = [
     id: 'publisher',
     title: 'Éditeur du site',
     body: [
-      'Raison sociale : [à compléter]',
-      'Forme juridique : [ex. SARL, SAS, auto-entrepreneur]',
-      'Siège social : [adresse]',
-      'Contact : [e-mail]',
-      'Directeur de publication : [nom]',
+      'Raison sociale : Ytech space',
+      'Forme juridique : SAS',
+      'Siège social : Casablanca, Maroc',
+      'Contact : info@ytechspace.com',
+      'Directeur de publication : Mustapha Chaiq',
     ],
   },
   {
