@@ -410,11 +410,13 @@ body:has(.checkout-success-toast) .app-toast {
 }
 
 .brand {
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: 800;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  font-size: 0.9rem;
+  font-size: 1.08rem;
+  line-height: 1;
   color: var(--app-brand);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .app-main {
@@ -932,7 +934,7 @@ body:has(.checkout-success-toast) .app-toast {
 
 .app-nav {
   display: flex;
-  gap: 5rem;
+  gap: 1.25rem;
   align-items: center;
   /* Hides stray "0" text nodes from legacy `cartQty && …` (React renders 0 as text) */
   font-size: 0;
@@ -940,13 +942,18 @@ body:has(.checkout-success-toast) .app-toast {
 }
 
 .app-nav-link {
-  font-size: 0.9rem;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0.15rem 0.2rem;
+  border-radius: 0.4rem;
+  transition: color 0.2s ease, background-color 0.2s ease;
   line-height: normal;
   color: var(--nav-link);
 }
 
 .app-nav-link:hover {
   color: var(--nav-link-hover);
+  background: rgba(148, 163, 184, 0.12);
 }
 
 .app-header-right {
