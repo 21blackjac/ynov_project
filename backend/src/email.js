@@ -290,29 +290,120 @@ async function sendContactFormNotification(payload) {
   const notifyTo = getContactNotifyRecipient();
   const from = process.env.MAIL_FROM || 'no-reply@example.com';
   const t = getTransporter();
+  const brandName = (process.env.STORE_NAME || 'My Shop').trim() || 'My Shop';
 
   const subject = `[Contact] ${String(visitorName).slice(0, 80)} — ${visitorEmail}`;
 
-  const text = `New message from your website contact form.
+  const text = `New message from your website contact form (${brandName}).
 
 Name: ${visitorName}
 Email: ${visitorEmail}
 
 Message:
 ${message}
+
+Reply directly to ${visitorEmail} to respond.
 `;
 
+  const safeName = escapeHtml(visitorName);
+  const safeEmail = escapeHtml(visitorEmail);
+  const safeMessage = escapeHtml(message);
+  const previewText = `${safeName} sent a message via your contact form. Open this email to read and reply.`.slice(
+    0,
+    140
+  );
+
+  const replySubject = encodeURIComponent(`Re: Your message to ${brandName}`);
+  const mailtoHref = `mailto:${encodeURIComponent(visitorEmail)}?subject=${replySubject}`;
+
   const html = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"></head>
-<body style="font-family:system-ui,sans-serif;background:#f8fafc;padding:24px;">
-  <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:28px;border:1px solid #e2e8f0;">
-    <h1 style="margin:0 0 12px;font-size:20px;color:#0f172a;">New contact form message</h1>
-    <p style="margin:0 0 6px;color:#64748b;font-size:14px;"><strong>From</strong></p>
-    <p style="margin:0 0 16px;color:#0f172a;">${escapeHtml(visitorName)} &lt;${escapeHtml(visitorEmail)}&gt;</p>
-    <p style="margin:0 0 6px;color:#64748b;font-size:14px;"><strong>Message</strong></p>
-    <div style="white-space:pre-wrap;color:#0f172a;font-size:15px;line-height:1.5;border-left:3px solid #6366f1;padding-left:12px;">${escapeHtml(message)}</div>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New contact — ${safeName}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef2ff;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#ffffff;opacity:0;">
+    ${previewText}
   </div>
-</body></html>`;
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef2ff;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border-collapse:separate;">
+          <tr>
+            <td style="background-color:#4f46e5;background-image:linear-gradient(135deg,#4f46e5 0%,#2563eb 55%,#1d4ed8 100%);border-radius:16px 16px 0 0;padding:28px 28px 24px;">
+              <p style="margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.85);">${escapeHtml(brandName)}</p>
+              <h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-0.02em;color:#ffffff;line-height:1.25;">New contact inquiry</h1>
+              <p style="margin:12px 0 0;font-size:15px;line-height:1.5;color:rgba(255,255,255,0.92);">Someone reached out through your website contact form.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#ffffff;padding:0 28px 8px;border-left:1px solid #e0e7ff;border-right:1px solid #e0e7ff;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:-18px;">
+                <tr>
+                  <td align="center">
+                    <div style="display:inline-block;background:#ffffff;border:1px solid #e0e7ff;border-radius:999px;padding:10px 20px;box-shadow:0 10px 25px rgba(15,23,42,0.08);">
+                      <span style="font-size:13px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.06em;">Website</span>
+                      <span style="font-size:15px;font-weight:800;color:#4f46e6;margin-left:8px;">Contact</span>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#ffffff;padding:16px 28px 12px;border-left:1px solid #e0e7ff;border-right:1px solid #e0e7ff;">
+              <p style="margin:0 0 10px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#64748b;">Visitor</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.06em;">Name</p>
+                    <p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#0f172a;line-height:1.35;">${safeName}</p>
+                    <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.06em;">Email</p>
+                    <p style="margin:0;font-size:15px;line-height:1.45;">
+                      <a href="mailto:${safeEmail}" style="color:#2563eb;text-decoration:none;font-weight:600;">${safeEmail}</a>
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#ffffff;padding:8px 28px 20px;border-left:1px solid #e0e7ff;border-right:1px solid #e0e7ff;">
+              <p style="margin:0 0 10px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#64748b;">Message</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:12px;border:1px solid #e0e7ff;background:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%);">
+                <tr>
+                  <td style="padding:20px 22px;border-left:4px solid #6366f1;">
+                    <div style="margin:0;font-size:15px;line-height:1.65;color:#0f172a;white-space:pre-wrap;word-break:break-word;">${safeMessage}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color:#ffffff;padding:0 28px 24px;border-left:1px solid #e0e7ff;border-right:1px solid #e0e7ff;">
+              <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;">
+                <tr>
+                  <td style="border-radius:999px;background:linear-gradient(135deg,#4f46e5,#2563eb);">
+                    <a href="${escapeHtml(mailtoHref)}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">Reply to ${safeName}</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:18px 0 0;font-size:12px;line-height:1.55;color:#94a3b8;text-align:center;">Or use <strong style="color:#64748b;">Reply</strong> in your mail app — the visitor&rsquo;s address is set when possible.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#ffffff;padding:8px 28px 28px;border-left:1px solid #e0e7ff;border-right:1px solid #e0e7ff;border-bottom:1px solid #e0e7ff;border-radius:0 0 16px 16px;">
+              <p style="margin:0;font-size:12px;line-height:1.55;color:#cbd5e1;text-align:center;">This notification was sent because a form was submitted on your ${escapeHtml(brandName)} site.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 
   if (!t || !notifyTo) {
     // eslint-disable-next-line no-console
