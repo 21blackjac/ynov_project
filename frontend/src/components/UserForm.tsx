@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { User } from '../api/users';
+import { PasswordStrengthMeter } from './PasswordStrengthMeter';
+import { evaluatePasswordStrength } from '../utils/passwordStrength';
+import { useI18n } from '../context/I18nContext';
 
 export interface UserFormPayload {
   name: string;
@@ -16,14 +19,18 @@ interface UserFormProps {
 }
 
 export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [passwordStrengthError, setPasswordStrengthError] = useState('');
 
   const isEdit = !!initial;
+  const passwordStrength = evaluatePasswordStrength(password);
+  const isPasswordWeak = password.length > 0 && passwordStrength.score < 2;
 
   useEffect(() => {
     if (initial) {
@@ -41,6 +48,11 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setPasswordStrengthError('');
+    if (password.length > 0 && passwordStrength.score < 2) {
+      setPasswordStrengthError(t('auth.passwordTooWeak'));
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -90,10 +102,15 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
           type="password"
           className="form-input"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (passwordStrengthError) setPasswordStrengthError('');
+          }}
           required={!isEdit}
           minLength={6}
+          autoComplete="new-password"
         />
+        <PasswordStrengthMeter password={password} />
       </label>
       <label className="form-label form-label-checkbox">
         <input
@@ -103,6 +120,9 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
         />
         Admin
       </label>
+      {passwordStrengthError && (
+        <div className="form-error">{passwordStrengthError}</div>
+      )}
       {error && <div className="form-error">{error}</div>}
       <div className="form-actions">
         <button
@@ -116,7 +136,7 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
         <button
           type="submit"
           className="primary-button"
-          disabled={submitting}
+          disabled={submitting || isPasswordWeak}
         >
           {submitting ? 'Saving...' : isEdit ? 'Update user' : 'Create user'}
         </button>

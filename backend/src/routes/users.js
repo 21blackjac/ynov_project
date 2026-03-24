@@ -1,6 +1,7 @@
 const express = require('express');
 const { db } = require('../db');
 const { hashPassword, verifyPassword } = require('../utils/password');
+const { isWeakPassword } = require('../utils/passwordPolicy');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { escapeLike } = require('../utils/escapeLike');
 
@@ -137,6 +138,11 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
         .status(400)
         .json({ message: 'Password must be at least 6 characters' });
     }
+    if (isWeakPassword(password)) {
+      return res.status(400).json({
+        message: 'Password is too weak. Use at least a medium strength password'
+      });
+    }
     if (!validateName(normalizedName)) {
       return res.status(400).json({ message: 'Name must be at least 2 characters' });
     }
@@ -207,6 +213,11 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
         return res
           .status(400)
           .json({ message: 'New password must be at least 6 characters' });
+      }
+      if (isWeakPassword(newPassword)) {
+        return res.status(400).json({
+          message: 'Password is too weak. Use at least a medium strength password'
+        });
       }
       updates.password_hash = await hashPassword(newPassword);
     }
