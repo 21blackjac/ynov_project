@@ -180,7 +180,10 @@ export function AdminDashboardPage() {
         </div>
 
         <div className="dashboard-chart-panel">
-          <h2 className="dashboard-chart-title">Orders by status</h2>
+          <h2 className="dashboard-chart-title">Orders &amp; unpaid carts</h2>
+          <p className="page-subtitle" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
+            <strong>unpaid</strong> = signed-in customers with items in cart who have not checked out yet.
+          </p>
           <div className="dashboard-chart-inner">
             {ordersByStatusData.length > 0 ? (
               <ResponsiveContainer width="100%" height={280}>

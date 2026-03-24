@@ -91,6 +91,7 @@ const contactRoutes = require('./routes/contact');
 const orderRoutes = require('./routes/orders');
 const adminRoutes = require('./routes/admin');
 const paymentsRoutes = require('./routes/payments');
+const cartRoutes = require('./routes/cart');
 
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/products', productRoutes);
@@ -100,6 +101,7 @@ apiRouter.use('/contact', contactRoutes);
 apiRouter.use('/orders', orderRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/payments', paymentsRoutes);
+apiRouter.use('/cart', cartRoutes);
 
 app.use('/api', apiRouter);
 

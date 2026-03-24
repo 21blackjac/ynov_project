@@ -166,6 +166,23 @@ router.post('/', authOptional, async (req, res, next) => {
           .update({ stock: newStock });
       }
 
+      if (req.user) {
+        try {
+          await trx('user_cart_items').where({ user_id: req.user.id }).del();
+        } catch (delErr) {
+          const msg = `${delErr.message || ''} ${delErr.sqlMessage || ''}`;
+          if (
+            delErr.errno === 1146 ||
+            /doesn't exist|does not exist/i.test(msg) ||
+            /ER_NO_SUCH_TABLE/i.test(String(delErr.code || ''))
+          ) {
+            // Migration not applied yet — order still succeeds
+          } else {
+            throw delErr;
+          }
+        }
+      }
+
       return {
         orderId,
         orderItems

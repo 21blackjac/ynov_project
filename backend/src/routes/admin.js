@@ -35,6 +35,29 @@ router.get('/stats', requireAuth, requireAdmin, async (req, res, next) => {
       ordersByStatus[row.status] = Number(row.count ?? 0);
     }
 
+    let unpaidCarts = 0;
+    try {
+      const rows = await db('user_cart_items')
+        .where('quantity', '>', 0)
+        .select(db.raw('COUNT(DISTINCT user_id) AS cnt'));
+      unpaidCarts = Number(rows[0]?.cnt ?? 0);
+    } catch (e) {
+      const msg = `${e.message || ''} ${e.sqlMessage || ''}`;
+      if (
+        e.errno === 1146 ||
+        /doesn't exist|does not exist/i.test(msg) ||
+        /ER_NO_SUCH_TABLE/i.test(String(e.code || ''))
+      ) {
+        unpaidCarts = 0;
+      } else {
+        throw e;
+      }
+    }
+
+    if (unpaidCarts > 0) {
+      ordersByStatus.unpaid = unpaidCarts;
+    }
+
     res.json({
       totalOrders,
       totalRevenue,

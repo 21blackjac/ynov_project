@@ -3,10 +3,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
 import type { Product } from '../api/products';
+import { syncCartToServer } from '../api/cart';
 import { useAuth } from './AuthContext';
 
 export interface CartItem {
@@ -46,9 +48,12 @@ function loadCartForUser(userId: number | null | undefined): CartItem[] {
   }
 }
 
+const SYNC_DEBOUNCE_MS = 600;
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load cart whenever the authenticated user changes
   useEffect(() => {
@@ -67,6 +72,38 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // ignore storage errors
     }
   }, [items, user?.id]);
+
+  useEffect(() => {
+    if (!user) {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      return;
+    }
+
+    const payload = items.map((i) => ({
+      productId: i.product.id,
+      quantity: i.quantity,
+    }));
+
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+    }
+    syncTimerRef.current = setTimeout(() => {
+      syncTimerRef.current = null;
+      void syncCartToServer(payload).catch(() => {
+        /* offline / guest edge cases — cart still works locally */
+      });
+    }, SYNC_DEBOUNCE_MS);
+
+    return () => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+    };
+  }, [items, user]);
 
   function addToCart(product: Product, quantity = 1) {
     if (!user) {
