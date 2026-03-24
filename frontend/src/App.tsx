@@ -206,7 +206,10 @@ function AppHeader() {
   return (
     <header className="app-header">
       <div className="brand">
-        <Link to="/">My Shop</Link>
+        <Link to="/" className="brand-link">
+          <img src="/favicon.svg" alt="" className="brand-logo" aria-hidden="true" />
+          <span>My Shop</span>
+        </Link>
       </div>
       <nav className="app-nav">
         {!user?.is_admin && (
