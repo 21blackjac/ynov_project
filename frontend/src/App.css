@@ -932,7 +932,7 @@ body:has(.checkout-success-toast) .app-toast {
 
 .app-nav {
   display: flex;
-  gap: 1rem;
+  gap: 5rem;
   align-items: center;
   /* Hides stray "0" text nodes from legacy `cartQty && …` (React renders 0 as text) */
   font-size: 0;
