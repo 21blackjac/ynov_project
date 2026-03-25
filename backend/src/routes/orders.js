@@ -1,6 +1,7 @@
 const express = require('express');
 const { db } = require('../db');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
+const { decryptOrderRow } = require('../utils/orderContactCrypto');
 
 const router = express.Router();
 
@@ -26,9 +27,11 @@ router.get('/', requireAuth, requireAdmin, async (req, res, next) => {
       .clearOrder()
       .count({ count: '*' });
 
-    const items = await baseQuery
+    const rows = await baseQuery
       .offset((page - 1) * pageSize)
       .limit(pageSize);
+
+    const items = rows.map(decryptOrderRow);
 
     res.json({
       items,
@@ -65,6 +68,8 @@ router.get('/:id', requireAuth, requireAdmin, async (req, res, next) => {
       return res.status(404).json({ message: 'Order not found' });
     }
 
+    const orderOut = decryptOrderRow(order);
+
     const items = await db('order_items')
       .join('products', 'order_items.product_id', 'products.id')
       .select(
@@ -76,7 +81,7 @@ router.get('/:id', requireAuth, requireAdmin, async (req, res, next) => {
       )
       .where({ order_id: id });
 
-    res.json({ order, items });
+    res.json({ order: orderOut, items });
   } catch (err) {
     next(err);
   }

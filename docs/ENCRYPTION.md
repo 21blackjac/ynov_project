@@ -11,10 +11,13 @@
 
 ### 2. **Encryption at rest (optional)**
 
-- **Location:** `backend/src/utils/encrypt.js`
+- **Location:** `backend/src/utils/encrypt.js` (low-level); **`backend/src/utils/orderContactCrypto.js`** wraps it for orders and contacts.
 - **Algorithm:** **AES-256-GCM** (authenticated encryption).
-- **Use case:** Encrypt sensitive fields before storing in the DB (e.g. `customer_address`, `customer_email`, `customer_name` in `orders`, or `email`/`name` in `users`). Decrypt when reading.
-- **Requires:** A 32-byte (256-bit) key in `.env` as `ENCRYPTION_KEY` (64 hex characters).
+- **What is encrypted in the DB (when `ENCRYPTION_KEY` is set):**
+  - **Orders:** `customer_name`, `customer_address` (see `checkout` insert; admin `orders` API and GDPR export decrypt on read).
+  - **Contacts:** `name`, `message` (see `contact` route).
+- **What stays plaintext on purpose:** `customer_email` on orders and `email` on contacts, so SQL can match `LOWER(email)` for GDPR export, account deletion, and guest order linkage.
+- **Requires:** A 32-byte (256-bit) key in `.env` as `ENCRYPTION_KEY` (64 hex characters). Migration `20260324120000_widen_pii_columns_for_encryption.js` widens columns so encrypted blobs fit.
 
 #### Generate a key
 
@@ -57,4 +60,4 @@ const address = decrypt(order.customer_address);
 | Encryption at rest | —          | **Optional** AES-256-GCM via `encrypt.js` |
 | In transit         | HTTPS (prod) | Unchanged                    |
 
-You don’t have to use `encrypt.js`; the app runs without it. Use it only if you want to encrypt specific PII in the database and are ready to manage the key and migrations.
+PII encryption is wired for orders and contacts as above; without `ENCRYPTION_KEY` the same code paths store plaintext. Manage the key securely in production.

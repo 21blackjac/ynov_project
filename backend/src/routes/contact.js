@@ -1,6 +1,7 @@
 const express = require('express');
 const { db } = require('../db');
 const { sendContactFormNotification } = require('../email');
+const { encryptContactPII } = require('../utils/orderContactCrypto');
 
 const router = express.Router();
 
@@ -70,10 +71,12 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({ message: 'Validation failed', errors });
     }
 
+    const pii = encryptContactPII(value.name, value.message);
+
     await db('contacts').insert({
-      name: value.name,
+      name: pii.name,
       email: value.email,
-      message: value.message
+      message: pii.message
     });
 
     try {

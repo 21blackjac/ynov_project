@@ -2,6 +2,7 @@ const express = require('express');
 const { db } = require('../db');
 const { authOptional } = require('../middleware/auth');
 const { sendOrderConfirmationEmail } = require('../email');
+const { encryptOrderCustomerPII } = require('../utils/orderContactCrypto');
 
 const router = express.Router();
 
@@ -136,14 +137,16 @@ router.post('/', authOptional, async (req, res, next) => {
       totalAmount += Number(Number(product.price) % 1 === 0 ? Number(product.price) : Number(product.price).toFixed(2)) * item.quantity;
     }
 
+    const orderPii = encryptOrderCustomerPII(value.name, value.address);
+
     const orderResult = await db.transaction(async (trx) => {
       const [orderId] = await trx('orders').insert({
         user_id: req.user ? req.user.id : null,
         total_amount: totalAmount,
         status: 'paid',
-        customer_name: value.name,
+        customer_name: orderPii.customer_name,
         customer_email: value.email,
-        customer_address: value.address
+        customer_address: orderPii.customer_address
       });
 
       const orderItems = value.items.map((item) => {

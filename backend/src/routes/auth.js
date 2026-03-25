@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
 const { db } = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { decryptOrderRow, decryptContactRow } = require('../utils/orderContactCrypto');
 const { sendPasswordResetEmail } = require('../email');
 const { verifyToken, createClerkClient } = require('@clerk/backend');
 
@@ -448,9 +449,9 @@ router.get('/me/data-export', requireAuth, sensitiveDataLimiter, async (req, res
         created_at: user.created_at,
         privacy_consent_at: user.privacy_consent_at || null
       },
-      orders,
+      orders: orders.map(decryptOrderRow),
       order_items: orderItems,
-      contacts: contacts
+      contacts: contacts.map(decryptContactRow)
     };
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
