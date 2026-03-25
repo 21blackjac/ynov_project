@@ -1,9 +1,19 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const { db } = require('../db');
 const { sendContactFormNotification } = require('../email');
 const { encryptContactPII } = require('../utils/orderContactCrypto');
 
 const router = express.Router();
+
+/** Stricter than global /api limit — reduces contact-form spam / abuse. */
+const contactPostLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many contact submissions, please try again later' }
+});
 
 const MAX_NAME = 255;
 const MAX_EMAIL = 255;
@@ -64,7 +74,7 @@ function validateContact(body) {
   };
 }
 
-router.post('/', async (req, res, next) => {
+router.post('/', contactPostLimiter, async (req, res, next) => {
   try {
     const { errors, value } = validateContact(req.body || {});
     if (errors.length) {

@@ -1,10 +1,20 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const { db } = require('../db');
 const { authOptional } = require('../middleware/auth');
 const { sendOrderConfirmationEmail } = require('../email');
 const { encryptOrderCustomerPII } = require('../utils/orderContactCrypto');
 
 const router = express.Router();
+
+/** Per-IP cap on placing orders (global API limit still applies). */
+const checkoutPostLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many checkout attempts, please try again later' }
+});
 
 const MAX_NAME = 255;
 const MAX_EMAIL = 255;
@@ -101,7 +111,7 @@ function validateCheckoutPayload(body) {
   };
 }
 
-router.post('/', authOptional, async (req, res, next) => {
+router.post('/', checkoutPostLimiter, authOptional, async (req, res, next) => {
   try {
     const { errors, value } = validateCheckoutPayload(req.body || {});
     if (errors.length) {

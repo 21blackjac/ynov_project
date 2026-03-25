@@ -1,9 +1,18 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const Stripe = require('stripe');
 const { db } = require('../db');
 const { authOptional } = require('../middleware/auth');
 
 const router = express.Router();
+
+const createIntentLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many payment attempts, please try again later' }
+});
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 if (!stripeSecretKey) {
@@ -16,7 +25,7 @@ const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
 
 const MAX_ITEMS = 100;
 
-router.post('/create-intent', authOptional, async (req, res, next) => {
+router.post('/create-intent', createIntentLimiter, authOptional, async (req, res, next) => {
   try {
     if (!stripe) {
       return res.status(503).json({

@@ -8,13 +8,13 @@ This document assesses the **ynov_project** web application against the [OWASP T
 
 | OWASP 2021 | Category | Status | Notes |
 |------------|----------|--------|--------|
-| A01 | Broken Access Control | **OK** | Admin routes protected; ID validation on params |
-| A02 | Cryptographic Failures | **OK** | Passwords hashed (bcrypt); reset token hashed (SHA-256); JWT signed |
+| A01 | Broken Access Control | **OK** | Admin routes + **DB `is_admin` re-check**; ID validation on params |
+| A02 | Cryptographic Failures | **OK** | Passwords Argon2id (+ bcrypt legacy); reset token hashed (SHA-256); JWT signed |
 | A03 | Injection | **OK** | Parameterized queries (Knex); LIKE search escaped |
 | A04 | Insecure Design | **Partial** | Good validation; a few design gaps (see below) |
-| A05 | Security Misconfiguration | **Partial** | Helmet/CSP/HSTS good; CORS and env need care in prod |
+| A05 | Security Misconfiguration | **Partial** | Helmet/CSP/HSTS, **hpp**; CORS and env need care in prod |
 | A06 | Vulnerable and Outdated Components | **Check** | Run `npm audit` regularly |
-| A07 | Identification and Authentication Failures | **OK** | Rate limiting, bcrypt, secure reset flow |
+| A07 | Identification and Authentication Failures | **OK** | Rate limiting, Argon2/bcrypt, secure reset flow |
 | A08 | Software and Data Integrity Failures | **OK** | JWT verification; no unsigned deserialization |
 | A09 | Security Logging and Monitoring Failures | **Gaps** | No structured audit log; minimal monitoring |
 | A10 | Server-Side Request Forgery (SSRF) | **N/A** | No server-side fetch of user-controlled URLs |
@@ -25,7 +25,7 @@ This document assesses the **ynov_project** web application against the [OWASP T
 
 **Status: OK**
 
-- **Admin routes** (`/api/orders`, `/api/users`, `/api/admin/stats`, products write) use `requireAuth` + `requireAdmin`; non-admins get 403.
+- **Admin routes** (`/api/orders`, `/api/users`, `/api/admin/stats`, products write) use `requireAuth` + `requireAdmin`; **`requireAdmin` re-reads `is_admin` from MySQL** so demoted admins lose access immediately and JWT `is_admin` alone is not sufficient.
 - **Order and user detail** (`GET /orders/:id`, `GET /users/:id`) are admin-only; no object-level access for regular users (they cannot list or read others’ orders via API).
 - **Product IDs** in checkout and product routes are validated as integers; Knex uses parameterized queries, so no IDOR via injection.
 - **JWT** carries `id`, `email`, `is_admin`; admin flag is enforced server-side on every protected admin route.
@@ -38,12 +38,12 @@ This document assesses the **ynov_project** web application against the [OWASP T
 
 **Status: OK**
 
-- **Passwords:** Stored with **bcrypt** (cost 10); never logged or returned in API responses. `PUBLIC_FIELDS` and auth responses exclude `password_hash`.
+- **Passwords:** Stored with **Argon2id** for new accounts; legacy **bcrypt** hashes still verified and can be upgraded on login. Never logged or returned in API responses. `PUBLIC_FIELDS` and auth responses exclude `password_hash`.
 - **Password reset:** Token is **SHA-256 hashed** before storage; raw token sent only once by email; expiry (1 hour) enforced.
-- **JWT:** Signed with `JWT_SECRET`; verified with `jwt.verify()`; expiry 7d. Secret must be strong and kept in env (not in code).
+- **JWT:** Signed with `JWT_SECRET`; verified with `jwt.verify()`; expiry from `JWT_EXPIRES_IN` (default **24h**). Secret must be strong and kept in env (not in code).
 - **HTTPS:** Not enforced in code; HSTS enabled in production via Helmet. Ensure TLS is used in production.
 
-**Recommendation:** In production, use a strong `JWT_SECRET` (e.g. 32+ bytes random). Consider shorter JWT expiry for admin (e.g. 1d) and refresh tokens for long-lived sessions.
+**Recommendation:** In production, use a strong `JWT_SECRET` (enforced: **≥64 characters** at startup). Consider shorter JWT expiry for admin (e.g. 1d) and refresh tokens for long-lived sessions.
 
 ---
 
@@ -77,10 +77,14 @@ This document assesses the **ynov_project** web application against the [OWASP T
 - **Checkout:** items array capped at 100; quantity per line capped at 9999; name/email/address max lengths enforced.
 - **Auth:** name max 255; password max 72 (bcrypt/Argon2 limit); token (reset) max 500.
 
-**Gaps:**
+**Addressed in code:**
 
-- **Contact form** has no dedicated rate limit (only global API limit); could be used for spam or abuse. Consider a stricter limit for `POST /contact`.
-- **Checkout** is only globally rate-limited; consider a per-IP or per-session limit to slow down automated order abuse (e.g. resource consumption / inventory drain).
+- **`POST /contact`:** Dedicated limiter — **15 requests / 15 min / IP** (in addition to global `/api` limit).
+- **`POST /checkout`:** Dedicated limiter — **30 requests / 15 min / IP** (in addition to global `/api` limit).
+
+**Remaining design notes:**
+
+- Tune limits per traffic; consider CAPTCHA on contact if abuse persists.
 
 ---
 
@@ -94,6 +98,7 @@ This document assesses the **ynov_project** web application against the [OWASP T
 - **`x-powered-by`** disabled.
 - **CORS** configurable via `CORS_ORIGIN`; when set, only listed origins allowed; credentials supported for cookie use if needed.
 - **Body size** limited (`express.json({ limit: '100kb' })`).
+- **HTTP Parameter Pollution:** **`hpp`** middleware after JSON parsing reduces duplicate-parameter ambiguity on `req.query` / `req.body`.
 - **Environment:** Secrets (JWT, DB, Clerk) read from env; no hardcoded secrets in code.
 
 **Risks:**
@@ -102,7 +107,7 @@ This document assesses the **ynov_project** web application against the [OWASP T
 - **Error messages** in production hide details (generic “Internal server error”); stack traces not sent to client. Ensure logging/monitoring is in place (see A09).
 - **Debug/stack traces:** Do not enable in production; keep `NODE_ENV=production`.
 
-**Recommendation:** Add a startup check in production that fails if `CORS_ORIGIN` or `JWT_SECRET` is missing or default.
+**Implemented:** On startup, when `NODE_ENV=production`, the process **exits** if `CORS_ORIGIN` is missing, empty, or contains `*`, or if `JWT_SECRET` is missing or shorter than **64** characters.
 
 ---
 
@@ -124,9 +129,9 @@ This document assesses the **ynov_project** web application against the [OWASP T
 
 **Status: OK**
 
-- **Login:** Rate-limited (10 attempts per 15 min); generic error message (“Invalid credentials”); bcrypt for comparison.
+- **Login:** Rate-limited (10 attempts per 15 min); generic error message (“Invalid credentials”); Argon2/bcrypt for verification.
 - **Admin login:** Stricter limit (5 per 15 min); non-admins rejected with 403; same secure password check.
-- **Registration:** Email/password/name validated; password length 6–72; bcrypt cost 10; duplicate email returns 409.
+- **Registration:** Email/password/name validated; password length 6–72 (bcrypt/Argon2 limit); Argon2id hashing for new users; duplicate email returns 409.
 - **Password reset:** Cryptographically random token; hashed before storage; single use and expiry; generic message to avoid user enumeration.
 - **JWT:** Verified on every protected route; invalid/expired tokens get 401. No password in JWT payload.
 - **Clerk (OAuth):** Session token verified with Clerk secret; local user created/updated; JWT issued only after verification.
@@ -191,13 +196,27 @@ This document assesses the **ynov_project** web application against the [OWASP T
 
 ## Quick checklist for production
 
-- [ ] Set `CORS_ORIGIN` to the exact frontend origin(s); do not use `*`.
-- [ ] Use a strong, random `JWT_SECRET` (and keep it secret).
-- [ ] Run `npm audit` / `npm audit fix` in backend and frontend.
-- [ ] Ensure HTTPS and HSTS in front of the app (reverse proxy/load balancer).
-- [ ] Add rate limiting for contact (and optionally checkout).
-- [ ] Add structured logging and, if possible, audit log for admin actions.
-- [ ] Consider startup checks that fail if required env vars are missing or default in production.
+| Item | Status | Notes |
+|------|--------|--------|
+| `CORS_ORIGIN` exact origin(s), not `*` | **Enforced in prod** | `backend/src/index.js` exits on empty / `*` when `NODE_ENV=production`. Docker Compose example sets `https://ytechspace.duckdns.org`. |
+| Strong random `JWT_SECRET` | **Enforced in prod** | Minimum **64 characters** at startup in production; rotate by issuing new secret and forcing re-login (no key rotation built-in). |
+| `npm audit` / `npm audit fix` | **Manual** | Run regularly in `backend/` and `frontend/`; track Dependabot or similar. |
+| HTTPS + HSTS | **When using repo nginx** | `nginx/default.conf`: TLS on 443 + `Strict-Transport-Security`. Terminate TLS at proxy; backend behind Docker network. |
+| Rate limit contact + checkout + payments | **In code** | Global `/api`: **100**/15min/IP; `POST /contact`: 15/15min; `POST /checkout`: 30/15min; `POST /payments/create-intent`: **20/min**; login/admin still have route-specific limits. |
+| Structured logging + admin audit log | **Open** | Still `console` only; add JSON logs + security event stream when you deploy. |
+| Startup env validation | **In code** | See `assertProductionSafeConfig()` in `backend/src/index.js`. |
+
+**Production note:** With `NODE_ENV=production`, Express uses `trust proxy` (1 hop) so per-IP rate limits see the real client behind nginx.
+
+---
+
+## Roadmap (common “enterprise auth” advice — not in this repo yet)
+
+- **Access JWT + refresh in httpOnly cookie:** Removes tokens from `localStorage` and enables server-side revocation; requires **CSRF protection** for cookie-using endpoints, `credentials: true` + strict CORS, and frontend changes.
+- **Central validation (e.g. Zod):** Apply incrementally per router; Knex already parameterizes SQL — priority is consistency and catching bad shapes early.
+- **Structured logging (e.g. pino):** Replace ad-hoc `console` for production forensics and alerts.
+
+**Not recommended here:** `express-mongo-sanitize` targets MongoDB; this stack uses **MySQL**. **`xss-clean`** is largely unmaintained; rely on **React escaping**, **CSP**, and **input validation** instead.
 
 ---
 

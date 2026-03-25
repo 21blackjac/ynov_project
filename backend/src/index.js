@@ -3,13 +3,51 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const hpp = require('hpp');
 
 const { db, testConnection } = require('./db');
 
 dotenv.config();
 
+/**
+ * Fail fast in production if critical env is missing or unsafe (OWASP production checklist).
+ */
+function assertProductionSafeConfig() {
+  if (process.env.NODE_ENV !== 'production') return;
+
+  const origin = process.env.CORS_ORIGIN;
+  if (!origin || !origin.trim()) {
+    // eslint-disable-next-line no-console
+    console.error(
+      'FATAL: CORS_ORIGIN must be set to your frontend origin(s) in production (not empty).'
+    );
+    process.exit(1);
+  }
+  if (origin.split(',').some((o) => o.trim() === '*')) {
+    // eslint-disable-next-line no-console
+    console.error('FATAL: CORS_ORIGIN must not use * in production.');
+    process.exit(1);
+  }
+
+  const secret = process.env.JWT_SECRET;
+  if (!secret || String(secret).length < 64) {
+    // eslint-disable-next-line no-console
+    console.error(
+      'FATAL: JWT_SECRET must be set and at least 64 characters long in production.'
+    );
+    process.exit(1);
+  }
+}
+
+assertProductionSafeConfig();
+
 const app = express();
 const PORT = process.env.PORT || 4000;
+
+/** Behind nginx/docker, use X-Forwarded-For for rate limiting and req.ip. */
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 
 app.disable('x-powered-by');
 
@@ -49,10 +87,11 @@ app.use(
   })
 );
 app.use(express.json({ limit: '100kb' }));
+app.use(hpp());
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+  max: 100,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many requests, please try again later' }

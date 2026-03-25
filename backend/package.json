@@ -19,6 +19,7 @@
     "express": "*",
     "express-rate-limit": "*",
     "helmet": "*",
+    "hpp": "^0.2.3",
     "jsonwebtoken": "*",
     "knex": "*",
     "mysql2": "*",

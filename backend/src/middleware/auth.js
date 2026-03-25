@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { db } = require('../db');
 
 function getTokenFromHeader(req) {
   const authHeader = req.headers.authorization || '';
@@ -46,11 +47,24 @@ function requireAuth(req, res, next) {
   }
 }
 
-function requireAdmin(req, res, next) {
-  if (!req.user || !req.user.is_admin) {
+/**
+ * Authorize admin routes using the database, not only the JWT claim.
+ * Stale tokens after demotion, or a compromised signing key alone, still fail here if the row is not admin.
+ */
+async function requireAdmin(req, res, next) {
+  if (!req.user || !req.user.id) {
     return res.status(403).json({ message: 'Admin access required' });
   }
-  next();
+  try {
+    const row = await db('users').where({ id: req.user.id }).select('is_admin').first();
+    if (!row || !row.is_admin) {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    req.user.is_admin = true;
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 module.exports = {
