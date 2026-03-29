@@ -44,6 +44,7 @@ export function RegisterPage() {
         const base = API_BASE_URL.replace(/\/$/, '');
         const res = await fetch(`${base}/auth/clerk-login`, {
           method: 'POST',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${clerkToken}`,
@@ -53,8 +54,8 @@ export function RegisterPage() {
           setSyncing(false);
           return;
         }
-        const data = await res.json();
-        await setSessionFromToken(data.token);
+        const data = (await res.json()) as { accessToken: string };
+        await setSessionFromToken(data.accessToken);
         navigate('/', { replace: true });
       } catch {
         setSyncing(false);

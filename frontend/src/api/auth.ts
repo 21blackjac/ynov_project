@@ -1,4 +1,9 @@
-import { apiClient, API_BASE_URL, getAuthToken, setAuthToken } from './client';
+import {
+  apiClient,
+  API_BASE_URL,
+  getAuthToken,
+  logoutApi,
+} from './client';
 import { parseJwtPayload } from '../utils/jwt';
 
 export interface User {
@@ -11,7 +16,11 @@ export interface User {
 
 export interface AuthResponse {
   user: User;
-  token: string;
+  accessToken: string;
+}
+
+export interface RegisterResponse {
+  user: User;
 }
 
 export interface MeResponse {
@@ -38,7 +47,7 @@ export function register(
   password: string,
   acceptPrivacyPolicy: boolean,
 ) {
-  return apiClient.post<AuthResponse>('/auth/register', {
+  return apiClient.post<RegisterResponse>('/auth/register', {
     name,
     email,
     password,
@@ -80,6 +89,7 @@ export async function downloadMyDataExport(): Promise<void> {
     throw new Error('Not authenticated');
   }
   const res = await fetch(`${API_BASE_URL}/auth/me/data-export`, {
+    credentials: 'include',
     headers: { Authorization: `Bearer ${token}` },
   });
   const text = await res.text();
@@ -92,7 +102,7 @@ export async function downloadMyDataExport(): Promise<void> {
     }
     if (res.status === 401 && token && err.message === 'Invalid or expired token') {
       const payload = parseJwtPayload(token);
-      setAuthToken(null);
+      void logoutApi();
       window.dispatchEvent(
         new CustomEvent('auth:session-expired', {
           detail: { wasAdmin: !!payload?.is_admin },

@@ -9,7 +9,14 @@ const { requireAuth } = require('../middleware/auth');
 const { decryptOrderRow, decryptContactRow } = require('../utils/orderContactCrypto');
 const { sendPasswordResetEmail } = require('../email');
 const { verifyToken, createClerkClient } = require('@clerk/backend');
-
+const {
+  hashToken,
+  generateRawToken,
+  setRefreshCookie,
+  clearRefreshCookie,
+  COOKIE_NAME,
+  REFRESH_MAX_AGE_MS,
+} = require('../utils/refreshTokens');
 
 const router = express.Router();
 
@@ -57,8 +64,34 @@ async function insertUserRow(row) {
   }
 }
 
-/** Session length for app JWTs (jsonwebtoken string, e.g. 24h, 12h, 7d). Shorter = more secure. */
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
+/** Short-lived access JWT (Bearer). Refresh uses httpOnly cookie + DB. */
+const ACCESS_JWT_EXPIRES_IN = process.env.ACCESS_JWT_EXPIRES_IN || '15m';
+
+async function issueAuthSession(res, user) {
+  const accessToken = jwt.sign(
+    {
+      id: user.id,
+      email: user.email,
+      is_admin: !!user.is_admin,
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: ACCESS_JWT_EXPIRES_IN }
+  );
+  const raw = generateRawToken();
+  const tokenHash = hashToken(raw);
+  const expiresAt = new Date(Date.now() + REFRESH_MAX_AGE_MS);
+  await db('refresh_tokens').insert({
+    user_id: user.id,
+    token_hash: tokenHash,
+    expires_at: expiresAt,
+  });
+  setRefreshCookie(res, raw);
+  return accessToken;
+}
+
+async function revokeAllRefreshTokensForUser(userId) {
+  await db('refresh_tokens').where({ user_id: userId }).del();
+}
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -77,6 +110,16 @@ const adminLoginLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     message: 'Too many admin login attempts, please try again later'
+  }
+});
+
+const refreshEndpointLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: 'Too many session refresh attempts, please try again later'
   }
 });
 
@@ -175,19 +218,9 @@ router.post('/register', async (req, res, next) => {
       return res.status(500).json({ message: 'User creation failed' });
     }
 
-    const token = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        is_admin: !!user.is_admin
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN }
-    );
-
+    // No session here — frontend sends users to /login after register.
     res.status(201).json({
-      user,
-      token
+      user
     });
   } catch (err) {
     next(err);
@@ -223,15 +256,11 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       return res.status(403).json({ message: 'Invalid credentials' });
     }
 
-    const token = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        is_admin: false
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN }
-    );
+    const accessToken = await issueAuthSession(res, {
+      id: user.id,
+      email: user.email,
+      is_admin: false
+    });
 
     res.json({
       user: {
@@ -240,7 +269,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
         name: user.name,
         is_admin: false
       },
-      token
+      accessToken
     });
   } catch (err) {
     next(err);
@@ -335,7 +364,56 @@ router.post('/reset-password', async (req, res, next) => {
         password_reset_expires_at: null
       });
 
+    await revokeAllRefreshTokensForUser(user.id);
+
     return res.status(200).json({ message: 'Password has been reset successfully' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/refresh', refreshEndpointLimiter, async (req, res, next) => {
+  try {
+    const raw = req.cookies?.[COOKIE_NAME];
+    if (!raw || typeof raw !== 'string') {
+      return res.status(401).json({ message: 'No refresh session' });
+    }
+    const tokenHash = hashToken(raw);
+    const row = await db('refresh_tokens').where({ token_hash: tokenHash }).first();
+    if (!row) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'Invalid or expired session' });
+    }
+    if (new Date(row.expires_at) < new Date()) {
+      await db('refresh_tokens').where({ id: row.id }).del();
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'Invalid or expired session' });
+    }
+    const user = await db('users')
+      .where({ id: row.user_id })
+      .select('id', 'email', 'name', 'is_admin')
+      .first();
+    if (!user) {
+      await db('refresh_tokens').where({ id: row.id }).del();
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: 'User not found' });
+    }
+    await db('refresh_tokens').where({ id: row.id }).del();
+    const accessToken = await issueAuthSession(res, user);
+    res.json({ accessToken });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/logout', async (req, res, next) => {
+  try {
+    const raw = req.cookies?.[COOKIE_NAME];
+    if (raw && typeof raw === 'string') {
+      await db('refresh_tokens').where({ token_hash: hashToken(raw) }).del();
+    }
+    clearRefreshCookie(res);
+    res.status(204).end();
   } catch (err) {
     next(err);
   }
@@ -370,15 +448,11 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
       return res.status(403).json({ message: 'Admin access only' });
     }
 
-    const token = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        is_admin: true
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN }
-    );
+    const accessToken = await issueAuthSession(res, {
+      id: user.id,
+      email: user.email,
+      is_admin: true
+    });
 
     res.json({
       user: {
@@ -387,7 +461,7 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
         name: user.name,
         is_admin: true
       },
-      token
+      accessToken
     });
   } catch (err) {
     next(err);
@@ -640,19 +714,7 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
         .first();
     }
 
-    // 🔒 Safer JWT
-    const appToken = jwt.sign(
-      {
-        id: user.id,
-        email: user.email,
-        is_admin: !!user.is_admin,
-      },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: JWT_EXPIRES_IN,
-        issuer: 'ecommerce-app',
-      }
-    );
+    const accessToken = await issueAuthSession(res, user);
 
     return res.json({
       user: {
@@ -661,7 +723,7 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
         name: user.name,
         is_admin: !!user.is_admin,
       },
-      token: appToken,
+      accessToken,
       clerkToken: token,
     });
 
@@ -725,6 +787,10 @@ router.put('/me', requireAuth, async (req, res, next) => {
     }
 
     await db('users').where({ id: req.user.id }).update(updates);
+
+    if (updates.password_hash) {
+      await revokeAllRefreshTokensForUser(user.id);
+    }
 
     const updatedUser = await fetchUserProfileRow(req.user.id);
 

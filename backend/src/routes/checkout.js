@@ -1,7 +1,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { db } = require('../db');
-const { authOptional } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 const { sendOrderConfirmationEmail } = require('../email');
 const { encryptOrderCustomerPII } = require('../utils/orderContactCrypto');
 
@@ -111,7 +111,7 @@ function validateCheckoutPayload(body) {
   };
 }
 
-router.post('/', checkoutPostLimiter, authOptional, async (req, res, next) => {
+router.post('/', checkoutPostLimiter, requireAuth, async (req, res, next) => {
   try {
     const { errors, value } = validateCheckoutPayload(req.body || {});
     if (errors.length) {
@@ -151,7 +151,7 @@ router.post('/', checkoutPostLimiter, authOptional, async (req, res, next) => {
 
     const orderResult = await db.transaction(async (trx) => {
       const [orderId] = await trx('orders').insert({
-        user_id: req.user ? req.user.id : null,
+        user_id: req.user.id,
         total_amount: totalAmount,
         status: 'paid',
         customer_name: orderPii.customer_name,
@@ -179,20 +179,18 @@ router.post('/', checkoutPostLimiter, authOptional, async (req, res, next) => {
           .update({ stock: newStock });
       }
 
-      if (req.user) {
-        try {
-          await trx('user_cart_items').where({ user_id: req.user.id }).del();
-        } catch (delErr) {
-          const msg = `${delErr.message || ''} ${delErr.sqlMessage || ''}`;
-          if (
-            delErr.errno === 1146 ||
-            /doesn't exist|does not exist/i.test(msg) ||
-            /ER_NO_SUCH_TABLE/i.test(String(delErr.code || ''))
-          ) {
-            // Migration not applied yet — order still succeeds
-          } else {
-            throw delErr;
-          }
+      try {
+        await trx('user_cart_items').where({ user_id: req.user.id }).del();
+      } catch (delErr) {
+        const msg = `${delErr.message || ''} ${delErr.sqlMessage || ''}`;
+        if (
+          delErr.errno === 1146 ||
+          /doesn't exist|does not exist/i.test(msg) ||
+          /ER_NO_SUCH_TABLE/i.test(String(delErr.code || ''))
+        ) {
+          // Migration not applied yet — order still succeeds
+        } else {
+          throw delErr;
         }
       }
 

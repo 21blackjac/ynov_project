@@ -2,7 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const Stripe = require('stripe');
 const { db } = require('../db');
-const { authOptional } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -25,7 +25,7 @@ const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
 
 const MAX_ITEMS = 100;
 
-router.post('/create-intent', createIntentLimiter, authOptional, async (req, res, next) => {
+router.post('/create-intent', createIntentLimiter, requireAuth, async (req, res, next) => {
   try {
     if (!stripe) {
       return res.status(503).json({
@@ -90,7 +90,7 @@ router.post('/create-intent', createIntentLimiter, authOptional, async (req, res
       amount: amountCents,
       currency: process.env.STRIPE_CURRENCY || 'usd',
       metadata: {
-        user_id: req.user ? String(req.user.id) : '',
+        user_id: String(req.user.id),
       }
     });
 

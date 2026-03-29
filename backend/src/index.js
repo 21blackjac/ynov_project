@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
+const cookieParser = require('cookie-parser');
 
 const { db, testConnection } = require('./db');
 
@@ -86,6 +87,7 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization']
   })
 );
+app.use(cookieParser());
 app.use(express.json({ limit: '100kb' }));
 app.use(hpp());
 

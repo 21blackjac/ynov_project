@@ -14,7 +14,11 @@ import {
   deleteMyAccount as apiDeleteMyAccount,
 } from '../api/auth';
 import type { User, UpdateProfilePayload } from '../api/auth';
-import { setAuthToken } from '../api/client';
+import {
+  setAuthToken,
+  refreshAccessToken,
+  logoutApi,
+} from '../api/client';
 
 interface AuthContextValue {
   user: User | null;
@@ -31,8 +35,8 @@ interface AuthContextValue {
   logout: () => void;
   updateProfile: (payload: UpdateProfilePayload) => Promise<void>;
   deleteAccount: (confirmEmail: string) => Promise<void>;
-  // Used to set session from an existing JWT (e.g. Clerk social login)
-  setSessionFromToken: (token: string) => Promise<void>;
+  /** Set access token from Clerk exchange (refresh cookie is set by the same response). */
+  setSessionFromToken: (accessToken: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -46,19 +50,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let isMounted = true;
     async function init() {
       try {
+        const ok = await refreshAccessToken();
+        if (!ok) {
+          if (isMounted) setLoading(false);
+          return;
+        }
         const me = await fetchMe();
         if (isMounted) {
           setUser(me.user);
         }
       } catch {
-        // ignore, likely unauthenticated
+        // ignore — unauthenticated or session invalid
       } finally {
         if (isMounted) {
           setLoading(false);
         }
       }
     }
-    init();
+    void init();
     return () => {
       isMounted = false;
     };
@@ -68,10 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const res = await apiLogin(email, password);
-      setAuthToken(res.token);
+      setAuthToken(res.accessToken);
       setUser(res.user);
     } catch (err: unknown) {
-      setAuthToken(null);
+      void logoutApi();
       setUser(null);
       setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Login failed');
       throw err;
@@ -87,9 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       await apiRegister(name, email, password, acceptPrivacyPolicy);
-      // Do not set token or user — user must sign in on the login page
     } catch (err: unknown) {
-      setAuthToken(null);
       setUser(null);
       setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Registration failed');
       throw err;
@@ -100,10 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const res = await apiAdminLogin(email, password);
-      setAuthToken(res.token);
+      setAuthToken(res.accessToken);
       setUser(res.user);
     } catch (err: unknown) {
-      setAuthToken(null);
+      void logoutApi();
       setUser(null);
       setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Admin login failed');
       throw err;
@@ -125,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       await apiDeleteMyAccount(confirmEmail);
-      setAuthToken(null);
+      await logoutApi();
       setUser(null);
     } catch (err: unknown) {
       setError(
@@ -138,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
-    setAuthToken(null);
+    void logoutApi();
     setUser(null);
     setError(null);
   }
@@ -153,10 +160,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logout,
     updateProfile: handleUpdateProfile,
     deleteAccount: handleDeleteAccount,
-    setSessionFromToken: async (token: string) => {
+    setSessionFromToken: async (accessToken: string) => {
       setError(null);
       try {
-        setAuthToken(token);
+        setAuthToken(accessToken);
         const me = await fetchMe();
         setUser(me.user);
       } catch {
@@ -176,4 +183,3 @@ export function useAuth(): AuthContextValue {
   }
   return ctx;
 }
-

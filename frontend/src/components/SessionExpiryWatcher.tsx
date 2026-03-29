@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getAuthToken } from '../api/client';
+import { getAuthToken, refreshAccessToken } from '../api/client';
 import { getJwtExpiresAtMs } from '../utils/jwt';
 
 /**
- * Logs out when the JWT reaches its expiry (matches server session length).
+ * Silently refreshes the access token before it expires (refresh token is httpOnly).
  * Also reacts to API 401 "Invalid or expired token" via `auth:session-expired` event.
  */
 export function SessionExpiryWatcher() {
@@ -32,13 +32,18 @@ export function SessionExpiryWatcher() {
     if (!token) return;
     const expMs = getJwtExpiresAtMs(token);
     if (!expMs) return;
-    const delay = Math.max(0, expMs - Date.now() + 250);
+    const delay = Math.max(0, expMs - Date.now() - 60_000);
     const id = window.setTimeout(() => {
-      logout();
-      navigate(
-        user.is_admin ? '/admin/login' : '/login',
-        { replace: true, state: { sessionExpired: true } },
-      );
+      void (async () => {
+        const ok = await refreshAccessToken();
+        if (!ok) {
+          logout();
+          navigate(
+            user.is_admin ? '/admin/login' : '/login',
+            { replace: true, state: { sessionExpired: true } },
+          );
+        }
+      })();
     }, delay);
     return () => window.clearTimeout(id);
   }, [user, logout, navigate]);
