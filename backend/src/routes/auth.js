@@ -65,7 +65,7 @@ async function insertUserRow(row) {
 }
 
 /** Short-lived access JWT (Bearer). Refresh uses httpOnly cookie + DB. */
-const ACCESS_JWT_EXPIRES_IN = process.env.ACCESS_JWT_EXPIRES_IN || '15m';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
 
 async function issueAuthSession(res, user) {
   const accessToken = jwt.sign(
@@ -75,7 +75,7 @@ async function issueAuthSession(res, user) {
       is_admin: !!user.is_admin,
     },
     process.env.JWT_SECRET,
-    { expiresIn: ACCESS_JWT_EXPIRES_IN }
+    { expiresIn: JWT_EXPIRES_IN }
   );
   const raw = generateRawToken();
   const tokenHash = hashToken(raw);
