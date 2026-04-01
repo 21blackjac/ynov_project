@@ -1,5 +1,7 @@
 services:
   db:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     image: mysql:8.0
     restart: unless-stopped
     environment:
