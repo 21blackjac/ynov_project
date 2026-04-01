@@ -8,18 +8,42 @@ export function PrivacyPolicyPage() {
 
   return (
     <div className="store-layout legal-page">
-      <h1 className="page-title">{t('legal.privacyTitle')}</h1>
-      <p className="legal-disclaimer">{t('legal.disclaimer')}</p>
-      <article className="legal-article">
-        {sections.map((sec) => (
-          <section key={sec.id} id={sec.id} className="legal-section" tabIndex={-1}>
-            <h2>{sec.title}</h2>
-            {sec.body.map((p, i) => (
-              <p key={i}>{p}</p>
+      <header className="legal-hero">
+        <div className="legal-hero-inner">
+          <p className="legal-kicker">RGPD / Loi 09‑08</p>
+          <h1 className="page-title legal-title">{t('legal.privacyTitle')}</h1>
+          <p className="legal-disclaimer">{t('legal.disclaimer')}</p>
+        </div>
+      </header>
+
+      <div className="legal-layout">
+        <aside className="legal-toc" aria-label="On this page">
+          <div className="legal-toc-title">Sommaire</div>
+          <nav className="legal-toc-links">
+            {sections.map((sec) => (
+              <a key={sec.id} className="legal-toc-link" href={`#${sec.id}`}>
+                {sec.title}
+              </a>
             ))}
-          </section>
-        ))}
-      </article>
+          </nav>
+        </aside>
+
+        <article className="legal-article">
+          {sections.map((sec) => (
+            <section key={sec.id} id={sec.id} className="legal-section legal-card" tabIndex={-1}>
+              <div className="legal-section-head">
+                <h2>{sec.title}</h2>
+                <a className="legal-anchor" href={`#${sec.id}`} aria-label={`Link to ${sec.title}`}>
+                  #
+                </a>
+              </div>
+              {sec.body.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </section>
+          ))}
+        </article>
+      </div>
     </div>
   );
 }
