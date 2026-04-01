@@ -2517,6 +2517,11 @@ body:has(.checkout-success-toast) .app-toast {
   padding: 0.35rem 0.45rem;
   border-radius: 0.6rem;
   transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
 }
 
 .legal-toc-link:hover {

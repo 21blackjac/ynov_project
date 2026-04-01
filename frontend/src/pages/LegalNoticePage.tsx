@@ -6,6 +6,13 @@ export function LegalNoticePage() {
   const loc = (locale === 'fr' ? 'fr' : 'en') as LocaleKey;
   const sections = legalNoticeSections[loc];
 
+  function scrollToSection(id: string) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    history.replaceState(null, '', `#${id}`);
+    el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+  }
+
   return (
     <div className="store-layout legal-page">
       <header className="legal-hero legal-hero--notice">
@@ -18,12 +25,17 @@ export function LegalNoticePage() {
 
       <div className="legal-layout">
         <aside className="legal-toc" aria-label="On this page">
-          <div className="legal-toc-title">Sommaire</div>
+          <div className="legal-toc-title">{t('legal.tocTitle')}</div>
           <nav className="legal-toc-links">
             {sections.map((sec) => (
-              <a key={sec.id} className="legal-toc-link" href={`#${sec.id}`}>
+              <button
+                key={sec.id}
+                type="button"
+                className="legal-toc-link"
+                onClick={() => scrollToSection(sec.id)}
+              >
                 {sec.title}
-              </a>
+              </button>
             ))}
           </nav>
         </aside>

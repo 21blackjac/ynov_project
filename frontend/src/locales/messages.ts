@@ -79,6 +79,7 @@ export const en = {
 
   'legal.privacyTitle': 'Privacy & personal data protection',
   'legal.noticeTitle': 'Legal notice',
+  'legal.tocTitle': 'On this page',
   'legal.disclaimer':
     'This information is provided for transparency. For production, have it reviewed by qualified legal counsel.',
   'legal.registerConsentPrefix': 'I have read and accept the',
@@ -321,6 +322,7 @@ export const fr: Record<MessageKey, string> = {
 
   'legal.privacyTitle': 'Confidentialité et protection des données',
   'legal.noticeTitle': 'Mentions légales',
+  'legal.tocTitle': 'Sommaire',
   'legal.disclaimer':
     'Ces informations sont fournies à titre de transparence. Pour la production, faites valider par un conseil juridique qualifié.',
   'legal.registerConsentPrefix': 'J’ai lu et j’accepte la',
