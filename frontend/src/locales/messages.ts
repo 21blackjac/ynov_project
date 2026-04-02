@@ -64,6 +64,7 @@ export const en = {
   'auth.passwordTooWeak': 'Password is too weak. Use at least a medium strength password.',
   'auth.haveAccount': 'Already have an account?',
   'auth.logInFooter': 'Log in',
+  'auth.logoutConfirm': 'Are you sure you want to log out?',
   'auth.sessionExpiredNotice':
     'Your session has expired for security. Please sign in again.',
 
@@ -307,6 +308,7 @@ export const fr: Record<MessageKey, string> = {
     'Mot de passe trop faible. Utilisez au minimum un mot de passe de niveau moyen.',
   'auth.haveAccount': 'Déjà un compte ?',
   'auth.logInFooter': 'Se connecter',
+  'auth.logoutConfirm': 'Voulez-vous vraiment vous déconnecter ?',
   'auth.sessionExpiredNotice':
     'Votre session a expiré pour des raisons de sécurité. Veuillez vous reconnecter.',
 

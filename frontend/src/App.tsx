@@ -200,6 +200,12 @@ function AppHeader() {
     dismissLightHint();
   }
 
+  function handleLogout() {
+    const ok = window.confirm(t('auth.logoutConfirm'));
+    if (!ok) return;
+    logout();
+  }
+
   const cartQty = Math.max(0, Math.floor(Number(totalQuantity) || 0));
   const showCartBadge = cartQty >= 1;
 
@@ -353,7 +359,7 @@ function AppHeader() {
             <Link to="/profile" className="user-chip">
               {user.name} {user.is_admin ? t('nav.adminSuffix') : ''}
             </Link>
-            <button className="secondary-button" onClick={logout}>
+            <button className="secondary-button" onClick={handleLogout}>
               {t('nav.logout')}
             </button>
           </>
