@@ -7,8 +7,8 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: ecommerce
-    ports:
-      - "3306:3306"
+    # Do not publish 3306 to the host — exposed MySQL + weak/default passwords are a common
+    # attack vector. Access DB only via: docker compose exec db mysql -uroot -p
     volumes:
       - db_data:/var/lib/mysql
 
