@@ -212,8 +212,8 @@ const legalEn: LegalSection[] = [
     id: 'hosting',
     title: 'Hosting',
     body: [
-      'The site is hosted on infrastructure described in your deployment (e.g. VPS, cloud provider).',
-      'Update this section with provider name, address and support contact.',
+      'The website is hosted by Oracle Cloud Infrastructure, based in Casablanca, Morocco.',
+      'For hosting support, contact info@ytechspace.com. Security and availability measures are implemented to protect the service and personal data in accordance with applicable regulations.',
     ],
   },
   {
@@ -241,8 +241,8 @@ const legalFr: LegalSection[] = [
     id: 'hosting',
     title: 'Hébergement',
     body: [
-      'Le site est hébergé sur l’infrastructure décrite dans votre déploiement (ex. VPS, cloud).',
-      'Complétez avec le nom du prestataire, l’adresse et le contact support.',
+      'Le site est hébergé par Oracle Cloud Infrastructure, basé à Casablanca, Maroc.',
+      'Pour toute assistance liée à l’hébergement, contactez info@ytechspace.com. Des mesures de sécurité et de disponibilité sont mises en place afin de protéger le service et les données personnelles conformément à la réglementation applicable.',
     ],
   },
   {
