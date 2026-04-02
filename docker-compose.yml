@@ -5,7 +5,7 @@ services:
     image: mysql:8.0
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: root123
       MYSQL_DATABASE: ecommerce
     # Do not publish 3306 to the host — exposed MySQL + weak/default passwords are a common
     # attack vector. Access DB only via: docker compose exec db mysql -uroot -p
