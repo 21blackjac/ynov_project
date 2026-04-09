@@ -1,5 +1,5 @@
 import './App.css';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -120,38 +120,36 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   return children;
 }
 
+/**
+ * Admins are logged out if they leave the admin area for the public site — except `/profile`,
+ * where MFA and account settings live (same API as normal users).
+ */
+function isAdminSessionAllowedPath(pathname: string): boolean {
+  return pathname.startsWith('/admin') || pathname === '/profile';
+}
+
 function AdminAreaSessionGuard() {
   const { user, logout, loading } = useAuth();
   const location = useLocation();
   const isAdminUser = !!user?.is_admin;
-  const previousPathRef = useRef(location.pathname);
 
-  const expireAdminSessionIfOutsideAdmin = useCallback(() => {
+  const expireAdminSessionIfLeavingAllowedZone = useCallback(() => {
     if (loading || !isAdminUser) {
       return;
     }
-    if (!window.location.pathname.startsWith('/admin')) {
+    const path = window.location.pathname;
+    if (!isAdminSessionAllowedPath(path)) {
       logout();
     }
   }, [loading, isAdminUser, logout]);
 
   useEffect(() => {
-    expireAdminSessionIfOutsideAdmin();
-    const prevPath = previousPathRef.current;
-    const currentPath = location.pathname;
-    const wasInAdmin = prevPath.startsWith('/admin');
-    const isInAdmin = currentPath.startsWith('/admin');
-
-    if (isAdminUser && wasInAdmin !== isInAdmin) {
-      logout();
-    }
-
-    previousPathRef.current = currentPath;
-  }, [location.pathname, expireAdminSessionIfOutsideAdmin]);
+    expireAdminSessionIfLeavingAllowedZone();
+  }, [location.pathname, expireAdminSessionIfLeavingAllowedZone]);
 
   useEffect(() => {
     const handleHistoryOrRestore = () => {
-      expireAdminSessionIfOutsideAdmin();
+      expireAdminSessionIfLeavingAllowedZone();
     };
 
     window.addEventListener('popstate', handleHistoryOrRestore);
@@ -160,7 +158,7 @@ function AdminAreaSessionGuard() {
       window.removeEventListener('popstate', handleHistoryOrRestore);
       window.removeEventListener('pageshow', handleHistoryOrRestore);
     };
-  }, [expireAdminSessionIfOutsideAdmin]);
+  }, [expireAdminSessionIfLeavingAllowedZone]);
 
   return null;
 }
