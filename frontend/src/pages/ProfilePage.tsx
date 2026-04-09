@@ -39,6 +39,8 @@ export function ProfilePage() {
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
   const [mfaSuccess, setMfaSuccess] = useState<string | null>(null);
+  /** Step-up MFA when changing password (separate from MFA setup `mfaCode`). */
+  const [passwordChangeMfa, setPasswordChangeMfa] = useState('');
 
   useEffect(() => {
     if (user?.name) setName(user.name);
@@ -96,6 +98,10 @@ export function ProfilePage() {
         setFormError(t('profile.passwordMismatch'));
         return;
       }
+      if (mfaEnabled && !passwordChangeMfa.trim()) {
+        setFormError(t('profile.mfaPasswordRequired'));
+        return;
+      }
     }
 
     setSaving(true);
@@ -104,11 +110,13 @@ export function ProfilePage() {
         name: name.trim() !== (user?.name ?? '') ? name.trim() : undefined,
         currentPassword: newPassword ? currentPassword : undefined,
         newPassword: newPassword || undefined,
+        mfaCode: newPassword && mfaEnabled ? passwordChangeMfa.trim() : undefined,
       });
       setFormSuccess(t('profile.success'));
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordChangeMfa('');
     } catch (err: unknown) {
       setFormError(translateApiError(err, t));
     } finally {
@@ -258,6 +266,19 @@ export function ProfilePage() {
                   autoComplete="new-password"
                 />
               </label>
+              {mfaEnabled && (newPassword || currentPassword || confirmPassword) ? (
+                <label className="form-label">
+                  {t('profile.mfaPasswordLabel')}
+                  <input
+                    className="form-input"
+                    type="text"
+                    value={passwordChangeMfa}
+                    onChange={(e) => setPasswordChangeMfa(e.target.value)}
+                    autoComplete="one-time-code"
+                    placeholder="123456 or backup code"
+                  />
+                </label>
+              ) : null}
             </fieldset>
 
             {formError && <div className="form-error">{formError}</div>}

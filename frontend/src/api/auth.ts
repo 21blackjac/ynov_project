@@ -38,6 +38,8 @@ export interface UpdateProfilePayload {
   name?: string;
   currentPassword?: string;
   newPassword?: string;
+  /** Required when changing password if MFA is enabled on the account. */
+  mfaCode?: string;
 }
 
 export function login(email: string, password: string) {

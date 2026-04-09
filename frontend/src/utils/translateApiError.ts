@@ -68,6 +68,7 @@ const EXACT: Partial<Record<string, MessageKey>> = {
   'Invalid authentication code': 'errors.auth.mfaInvalidCode',
   'Invalid authentication or backup code': 'errors.auth.mfaInvalidOrBackupCode',
   'Authentication code is required': 'errors.auth.mfaCodeRequired',
+  'Authentication code is required for this action': 'errors.auth.mfaStepUpRequired',
   'MFA setup has not been started': 'errors.auth.mfaSetupNotStarted',
   'MFA is not available yet on this server': 'errors.auth.mfaNotAvailable',
   'Current password is required to disable MFA': 'errors.auth.mfaDisablePasswordRequired',

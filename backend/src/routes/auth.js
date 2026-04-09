@@ -18,6 +18,7 @@ const {
   REFRESH_MAX_AGE_MS,
 } = require('../utils/refreshTokens');
 const { generateSecret, verifyTotp, buildOtpAuthUrl } = require('../utils/totp');
+const { hashBackupCode, tryConsumeBackupCode, verifyMfaStepUp } = require('../utils/mfaUser');
 
 const router = express.Router();
 
@@ -129,16 +130,6 @@ function parseMfaToken(token) {
   }
 }
 
-function normalizeBackupCode(code) {
-  return String(code || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
-}
-
-function hashBackupCode(code) {
-  return crypto.createHash('sha256').update(normalizeBackupCode(code)).digest('hex');
-}
-
 function generateBackupCodes(count = 8) {
   const codes = [];
   for (let i = 0; i < count; i += 1) {
@@ -146,27 +137,6 @@ function generateBackupCodes(count = 8) {
     codes.push(`${raw.slice(0, 4)}-${raw.slice(4, 8)}`);
   }
   return codes;
-}
-
-function parseBackupCodeHashes(raw) {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((v) => typeof v === 'string');
-  } catch {
-    return [];
-  }
-}
-
-async function tryConsumeBackupCode(userId, providedCode, storedHashesJson) {
-  const hashes = parseBackupCodeHashes(storedHashesJson);
-  if (!hashes.length) return false;
-  const providedHash = hashBackupCode(providedCode);
-  const next = hashes.filter((h) => h !== providedHash);
-  if (next.length === hashes.length) return false;
-  await db('users').where({ id: userId }).update({ mfa_backup_codes: JSON.stringify(next) });
-  return true;
 }
 
 const loginLimiter = rateLimit({
@@ -382,7 +352,7 @@ router.post('/login/mfa', loginLimiter, async (req, res, next) => {
       return res.status(400).json({ message: 'MFA is not enabled for this account' });
     }
     if (!verifyTotp(user.mfa_secret, code)) {
-      const consumed = await tryConsumeBackupCode(user.id, code, user.mfa_backup_codes);
+      const consumed = await tryConsumeBackupCode(db, user.id, code, user.mfa_backup_codes);
       if (!consumed) {
         return res.status(401).json({ message: 'Invalid authentication or backup code' });
       }
@@ -629,7 +599,7 @@ router.post('/admin-login/mfa', adminLoginLimiter, async (req, res, next) => {
       return res.status(400).json({ message: 'MFA is not enabled for this account' });
     }
     if (!verifyTotp(user.mfa_secret, code)) {
-      const consumed = await tryConsumeBackupCode(user.id, code, user.mfa_backup_codes);
+      const consumed = await tryConsumeBackupCode(db, user.id, code, user.mfa_backup_codes);
       if (!consumed) {
         return res.status(401).json({ message: 'Invalid authentication or backup code' });
       }
@@ -1041,7 +1011,7 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
 
 router.put('/me', requireAuth, async (req, res, next) => {
   try {
-    const { name, currentPassword, newPassword } = req.body || {};
+    const { name, currentPassword, newPassword, mfaCode } = req.body || {};
 
     if (name != null && !validateName(name)) {
       return res.status(400).json({ message: 'Name must be at least 2 characters' });
@@ -1065,7 +1035,19 @@ router.put('/me', requireAuth, async (req, res, next) => {
       }
     }
 
-    const user = await db('users').where({ id: req.user.id }).first();
+    let user;
+    try {
+      user = await db('users')
+        .where({ id: req.user.id })
+        .select('id', 'password_hash', 'mfa_enabled', 'mfa_secret', 'mfa_backup_codes')
+        .first();
+    } catch (err) {
+      if (isMissingMfaColumn(err)) {
+        user = await db('users').where({ id: req.user.id }).select('id', 'password_hash').first();
+      } else {
+        throw err;
+      }
+    }
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -1080,6 +1062,10 @@ router.put('/me', requireAuth, async (req, res, next) => {
       const ok = await verifyPassword(currentPassword, user.password_hash);
       if (!ok) {
         return res.status(401).json({ message: 'Current password is incorrect' });
+      }
+      const mfaCheck = await verifyMfaStepUp(db, user, mfaCode);
+      if (!mfaCheck.ok) {
+        return res.status(403).json({ message: mfaCheck.message });
       }
       updates.password_hash = await hashPassword(newPassword);
     }

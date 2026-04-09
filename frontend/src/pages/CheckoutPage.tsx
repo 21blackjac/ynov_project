@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { getMfaStatus } from '../api/auth';
 import { submitCheckout } from '../api/checkout';
 import { createPaymentIntent } from '../api/payments';
 import { useCart } from '../context/CartContext';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import type { MessageKey } from '../locales/messages';
 import { translateApiError } from '../utils/translateApiError';
@@ -44,6 +46,7 @@ function validateCheckoutInput(
 }
 
 export function CheckoutPage() {
+  const { user } = useAuth();
   const { items, totalAmount, clearCart } = useCart();
   const navigate = useNavigate();
   const stripe = useStripe();
@@ -86,6 +89,27 @@ export function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orderConsent, setOrderConsent] = useState(false);
+  const [checkoutMfaEnabled, setCheckoutMfaEnabled] = useState(false);
+  const [checkoutMfa, setCheckoutMfa] = useState('');
+
+  useEffect(() => {
+    if (!user) {
+      setCheckoutMfaEnabled(false);
+      return;
+    }
+    let mounted = true;
+    void (async () => {
+      try {
+        const res = await getMfaStatus();
+        if (mounted) setCheckoutMfaEnabled(!!res.enabled);
+      } catch {
+        if (mounted) setCheckoutMfaEnabled(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [user]);
 
   const payLabel = useMemo(() => {
     const n = Number(totalAmount);
@@ -112,6 +136,10 @@ export function CheckoutPage() {
     }
     if (!orderConsent) {
       setError(t('legal.checkoutConsentError'));
+      return;
+    }
+    if (checkoutMfaEnabled && !checkoutMfa.trim()) {
+      setError(t('checkout.mfaRequired'));
       return;
     }
 
@@ -154,6 +182,7 @@ export function CheckoutPage() {
         email: safeEmail,
         address: safeAddress,
         processingConsent: true,
+        mfaCode: checkoutMfaEnabled ? checkoutMfa.trim() : undefined,
         items: items.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
@@ -227,6 +256,20 @@ export function CheckoutPage() {
               />
               <span>{t('legal.checkoutConsent')}</span>
             </label>
+
+            {checkoutMfaEnabled ? (
+              <label className="form-label">
+                {t('checkout.mfaLabel')}
+                <input
+                  type="text"
+                  className="form-input"
+                  value={checkoutMfa}
+                  onChange={(e) => setCheckoutMfa(e.target.value)}
+                  autoComplete="one-time-code"
+                  placeholder="123456 or backup code"
+                />
+              </label>
+            ) : null}
 
             <div className="checkout-section-title">{t('checkout.paymentSection')}</div>
             <label className="form-label">

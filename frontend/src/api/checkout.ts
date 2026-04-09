@@ -12,6 +12,8 @@ export interface CheckoutPayload {
   items: CheckoutItem[];
   /** Consentement au traitement des données pour la commande (RGPD / Loi 09-08). */
   processingConsent: boolean;
+  /** Required when the account has MFA enabled. */
+  mfaCode?: string;
 }
 
 export interface CheckoutOrderItem {

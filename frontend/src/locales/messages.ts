@@ -11,7 +11,6 @@ export const en = {
   'nav.orders': 'Orders',
   'nav.users': 'Users',
   'nav.profile': 'Profile',
-  'nav.security': 'Security',
   'nav.logout': 'Log out',
   'nav.signIn': 'Sign in',
   'nav.register': 'Register',
@@ -116,6 +115,10 @@ export const en = {
   'profile.success': 'Profile updated successfully.',
   'profile.fillPasswordFields': 'To change your password, fill in all password fields.',
   'profile.passwordMismatch': 'New password and confirmation do not match.',
+  'profile.mfaPasswordLabel':
+    'Authenticator or backup code (required when MFA is enabled)',
+  'profile.mfaPasswordRequired':
+    'Enter your authenticator or backup code to confirm this password change.',
   'profile.mustSignIn': 'You must be signed in to view your profile.',
   'profile.gdprTitle': 'Your personal data',
   'profile.gdprSubtitle':
@@ -173,6 +176,8 @@ export const en = {
   'checkout.val.addressRequired': 'Shipping address is required',
   'checkout.val.addressTooLong': 'Shipping address is too long',
   'checkout.val.addressForbidden': 'Shipping address contains forbidden characters',
+  'checkout.mfaLabel': 'Authenticator or backup code (your account uses MFA)',
+  'checkout.mfaRequired': 'Enter your authenticator or backup code to place this order.',
 
   'errors.requestFailed': 'Request failed',
   'errors.checkoutFailed': 'Checkout failed. Please check your details and try again.',
@@ -251,6 +256,8 @@ export const en = {
   'errors.auth.mfaSetupNotStarted': 'MFA setup has not been started',
   'errors.auth.mfaNotAvailable': 'MFA is not available yet on this server',
   'errors.auth.mfaDisablePasswordRequired': 'Current password is required to disable MFA',
+  'errors.auth.mfaStepUpRequired':
+    'Authentication code is required for this action (password change or checkout with MFA enabled).',
 } as const;
 
 export const fr: Record<MessageKey, string> = {
@@ -263,7 +270,6 @@ export const fr: Record<MessageKey, string> = {
   'nav.orders': 'Commandes',
   'nav.users': 'Utilisateurs',
   'nav.profile': 'Profil',
-  'nav.security': 'Sécurité',
   'nav.logout': 'Déconnexion',
   'nav.signIn': 'Connexion',
   'nav.register': 'Inscription',
@@ -371,6 +377,10 @@ export const fr: Record<MessageKey, string> = {
   'profile.success': 'Profil mis à jour.',
   'profile.fillPasswordFields': 'Pour changer le mot de passe, remplissez tous les champs.',
   'profile.passwordMismatch': 'Le nouveau mot de passe et la confirmation ne correspondent pas.',
+  'profile.mfaPasswordLabel':
+    'Code d’authentification ou de secours (requis si la MFA est activée)',
+  'profile.mfaPasswordRequired':
+    'Saisissez votre code d’authentificateur ou de secours pour confirmer le changement de mot de passe.',
   'profile.mustSignIn': 'Connectez-vous pour accéder à votre profil.',
   'profile.gdprTitle': 'Vos données personnelles',
   'profile.gdprSubtitle':
@@ -429,6 +439,9 @@ export const fr: Record<MessageKey, string> = {
   'checkout.val.addressRequired': 'L’adresse de livraison est requise',
   'checkout.val.addressTooLong': 'L’adresse de livraison est trop longue',
   'checkout.val.addressForbidden': 'L’adresse contient des caractères interdits',
+  'checkout.mfaLabel': 'Code d’authentification ou de secours (compte protégé par MFA)',
+  'checkout.mfaRequired':
+    'Saisissez votre code d’authentificateur ou de secours pour valider cette commande.',
 
   'errors.requestFailed': 'La requête a échoué',
   'errors.checkoutFailed': 'Le paiement a échoué. Vérifiez vos informations et réessayez.',
@@ -511,4 +524,6 @@ export const fr: Record<MessageKey, string> = {
   'errors.auth.mfaNotAvailable': 'La MFA n’est pas encore disponible sur ce serveur',
   'errors.auth.mfaDisablePasswordRequired':
     'Le mot de passe actuel est requis pour désactiver la MFA',
+  'errors.auth.mfaStepUpRequired':
+    'Un code d’authentification est requis pour cette action (changement de mot de passe ou commande avec MFA).',
 };

@@ -4,8 +4,18 @@ const { db } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { sendOrderConfirmationEmail } = require('../email');
 const { encryptOrderCustomerPII } = require('../utils/orderContactCrypto');
+const { verifyMfaStepUp } = require('../utils/mfaUser');
 
 const router = express.Router();
+
+function isMissingMfaColumn(err) {
+  const msg = `${err.message || ''} ${err.sqlMessage || ''}`;
+  return (
+    err.errno === 1054 ||
+    /Unknown column ['"]?mfa_(enabled|secret|temp_secret|backup_codes)/i.test(msg) ||
+    /ER_BAD_FIELD_ERROR/i.test(String(err.code || ''))
+  );
+}
 
 /** Per-IP cap on placing orders (global API limit still applies). */
 const checkoutPostLimiter = rateLimit({
@@ -116,6 +126,30 @@ router.post('/', checkoutPostLimiter, requireAuth, async (req, res, next) => {
     const { errors, value } = validateCheckoutPayload(req.body || {});
     if (errors.length) {
       return res.status(400).json({ message: 'Validation failed', errors });
+    }
+
+    const { mfaCode } = req.body || {};
+    let accountUser;
+    try {
+      accountUser = await db('users')
+        .where({ id: req.user.id })
+        .select('id', 'mfa_enabled', 'mfa_secret', 'mfa_backup_codes')
+        .first();
+    } catch (err) {
+      if (isMissingMfaColumn(err)) {
+        accountUser = {
+          id: req.user.id,
+          mfa_enabled: 0,
+          mfa_secret: null,
+          mfa_backup_codes: null,
+        };
+      } else {
+        throw err;
+      }
+    }
+    const stepUp = await verifyMfaStepUp(db, accountUser, mfaCode);
+    if (!stepUp.ok) {
+      return res.status(403).json({ message: stepUp.message });
     }
 
     const productIds = [...new Set(value.items.map((i) => i.productId))];
