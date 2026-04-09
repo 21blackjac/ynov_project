@@ -38,7 +38,8 @@ router.get('/', requireAuth, requireAdmin, async (req, res, next) => {
     const rawSearch = (req.query.search || '').toString().trim();
     const search = rawSearch.length > 200 ? rawSearch.slice(0, 200) : rawSearch;
 
-    const query = db('users').select(PUBLIC_FIELDS);
+    /** Never list the signed-in admin (cannot self-delete; avoids confusing UI). */
+    const query = db('users').select(PUBLIC_FIELDS).whereNot('id', req.user.id);
 
     if (search) {
       const safePattern = `%${escapeLike(search)}%`;
