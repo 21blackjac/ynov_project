@@ -63,7 +63,8 @@ function generateTotp(secretBase32, period = 30, digits = 6, nowMs = Date.now())
   return hotp(secretBase32, counter, digits);
 }
 
-function verifyTotp(secretBase32, token, window = 1, period = 30, digits = 6) {
+/** Default window ±2 steps (±60s) — reduces false rejects from phone/server clock skew. */
+function verifyTotp(secretBase32, token, window = 2, period = 30, digits = 6) {
   const normalized = String(token || '').replace(/\s+/g, '');
   if (!/^\d{6}$/.test(normalized)) return false;
   const currentCounter = Math.floor(Date.now() / 1000 / period);
