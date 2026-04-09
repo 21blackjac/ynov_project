@@ -1,6 +1,7 @@
 const express = require('express');
 const { db } = require('../db');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
+const { auditLog } = require('../utils/audit');
 const { escapeLike } = require('../utils/escapeLike');
 
 const router = express.Router();
@@ -158,6 +159,13 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
       .where({ id })
       .first();
 
+    await auditLog(req, {
+      action: 'product.create',
+      resourceType: 'product',
+      resourceId: id,
+      metadata: { name: payload.name, price: payload.price, stock: payload.stock },
+    });
+
     res.status(201).json({ product });
   } catch (err) {
     next(err);
@@ -197,6 +205,24 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
       .where({ id })
       .first();
 
+    await auditLog(req, {
+      action: 'product.update',
+      resourceType: 'product',
+      resourceId: id,
+      metadata: {
+        before: {
+          name: existing.name,
+          price: Number(existing.price),
+          stock: existing.stock,
+        },
+        after: {
+          name: payload.name,
+          price: payload.price,
+          stock: payload.stock,
+        },
+      },
+    });
+
     res.json({ product });
   } catch (err) {
     next(err);
@@ -216,6 +242,13 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     }
 
     await db('products').where({ id }).del();
+
+    await auditLog(req, {
+      action: 'product.delete',
+      resourceType: 'product',
+      resourceId: id,
+      metadata: { name: existing.name, price: Number(existing.price) },
+    });
 
     res.status(204).send();
   } catch (err) {

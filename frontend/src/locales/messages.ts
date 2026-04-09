@@ -258,6 +258,7 @@ export const en = {
   'errors.auth.mfaDisablePasswordRequired': 'Current password is required to disable MFA',
   'errors.auth.mfaStepUpRequired':
     'Authentication code is required for this action (password change or checkout with MFA enabled).',
+  'errors.auth.csrfInvalid': 'Security token missing or invalid. Refresh the page and try again.',
 } as const;
 
 export const fr: Record<MessageKey, string> = {
@@ -526,4 +527,6 @@ export const fr: Record<MessageKey, string> = {
     'Le mot de passe actuel est requis pour désactiver la MFA',
   'errors.auth.mfaStepUpRequired':
     'Un code d’authentification est requis pour cette action (changement de mot de passe ou commande avec MFA).',
+  'errors.auth.csrfInvalid':
+    'Jeton de sécurité manquant ou invalide. Actualisez la page et réessayez.',
 };

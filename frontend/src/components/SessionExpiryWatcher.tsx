@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getAuthToken, refreshAccessToken } from '../api/client';
-import { getJwtExpiresAtMs } from '../utils/jwt';
+import { refreshAccessToken } from '../api/client';
+
+const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
 /**
- * Silently refreshes the access token before it expires (refresh token is httpOnly).
- * Also reacts to API 401 "Invalid or expired token" via `auth:session-expired` event.
+ * Periodically refreshes the session (access JWT is httpOnly; refresh uses httpOnly cookie).
+ * Reacts to API 401 via `auth:session-expired`.
  */
 export function SessionExpiryWatcher() {
   const { user, logout } = useAuth();
@@ -28,24 +29,20 @@ export function SessionExpiryWatcher() {
 
   useEffect(() => {
     if (!user) return;
-    const token = getAuthToken();
-    if (!token) return;
-    const expMs = getJwtExpiresAtMs(token);
-    if (!expMs) return;
-    const delay = Math.max(0, expMs - Date.now() - 60_000);
-    const id = window.setTimeout(() => {
+    const id = window.setInterval(() => {
       void (async () => {
         const ok = await refreshAccessToken();
         if (!ok) {
+          const wasAdmin = sessionStorage.getItem('auth_was_admin') === '1';
           logout();
           navigate(
-            user.is_admin ? '/admin/login' : '/login',
+            wasAdmin ? '/admin/login' : '/login',
             { replace: true, state: { sessionExpired: true } },
           );
         }
       })();
-    }, delay);
-    return () => window.clearTimeout(id);
+    }, REFRESH_INTERVAL_MS);
+    return () => clearInterval(id);
   }, [user, logout, navigate]);
 
   return null;

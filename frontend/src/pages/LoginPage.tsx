@@ -100,8 +100,7 @@ export function LoginPage() {
           return;
         }
 
-        const data = JSON.parse(text) as { accessToken: string };
-        await setSessionFromToken(data.accessToken);
+        await setSessionFromToken();
 
         await goAfterSuccessfulLogin();
       } catch (err) {

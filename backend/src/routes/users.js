@@ -3,6 +3,7 @@ const { db } = require('../db');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { isWeakPassword } = require('../utils/passwordPolicy');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
+const { auditLog } = require('../utils/audit');
 const { escapeLike } = require('../utils/escapeLike');
 
 const router = express.Router();
@@ -163,6 +164,13 @@ router.post('/', requireAuth, requireAdmin, async (req, res, next) => {
 
     const user = await db('users').select(PUBLIC_FIELDS).where({ id }).first();
 
+    await auditLog(req, {
+      action: 'user.create',
+      resourceType: 'user',
+      resourceId: id,
+      metadata: { email: normalizedEmail, is_admin: !!is_admin },
+    });
+
     res.status(201).json({ user });
   } catch (err) {
     next(err);
@@ -227,9 +235,21 @@ router.put('/:id', requireAuth, requireAdmin, async (req, res, next) => {
       return res.json({ user });
     }
 
+    const prevAdmin = !!existing.is_admin;
     await db('users').where({ id }).update(updates);
 
     const user = await db('users').select(PUBLIC_FIELDS).where({ id }).first();
+
+    await auditLog(req, {
+      action: 'user.update',
+      resourceType: 'user',
+      resourceId: id,
+      metadata: {
+        updates: Object.keys(updates),
+        is_admin_before: prevAdmin,
+        is_admin_after: !!user.is_admin,
+      },
+    });
 
     res.json({ user });
   } catch (err) {
@@ -254,6 +274,13 @@ router.delete('/:id', requireAuth, requireAdmin, async (req, res, next) => {
     }
 
     await db('users').where({ id }).del();
+
+    await auditLog(req, {
+      action: 'user.delete',
+      resourceType: 'user',
+      resourceId: id,
+      metadata: { email: existing.email },
+    });
 
     res.status(204).send();
   } catch (err) {

@@ -54,8 +54,8 @@ export function RegisterPage() {
           setSyncing(false);
           return;
         }
-        const data = (await res.json()) as { accessToken: string };
-        await setSessionFromToken(data.accessToken);
+        await res.json();
+        await setSessionFromToken();
         navigate('/', { replace: true });
       } catch {
         setSyncing(false);

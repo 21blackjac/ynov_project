@@ -71,6 +71,7 @@ const EXACT: Partial<Record<string, MessageKey>> = {
   'Authentication code is required for this action': 'errors.auth.mfaStepUpRequired',
   'MFA setup has not been started': 'errors.auth.mfaSetupNotStarted',
   'MFA is not available yet on this server': 'errors.auth.mfaNotAvailable',
+  'Invalid or missing CSRF token': 'errors.auth.csrfInvalid',
   'Current password is required to disable MFA': 'errors.auth.mfaDisablePasswordRequired',
 };
 

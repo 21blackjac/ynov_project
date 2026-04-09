@@ -1,5 +1,6 @@
 const dotenv = require('dotenv');
 const knex = require('knex');
+const logger = require('./utils/logger');
 
 dotenv.config();
 
@@ -21,9 +22,9 @@ const db = knex({
 async function testConnection() {
   try {
     await db.raw('SELECT 1');
-    console.log('MySQL connection: OK');
+    logger.info('MySQL connection: OK');
   } catch (err) {
-    console.error('MySQL connection error:', err.message);
+    logger.error({ err }, 'MySQL connection error');
   }
 }
 

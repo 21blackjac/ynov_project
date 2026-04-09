@@ -1,225 +1,162 @@
-# OWASP Top 10 (2021) — Security Audit
+# OWASP Top 10 (2025) — Security Audit
 
-This document assesses the **ynov_project** web application against the [OWASP Top 10 2021](https://owasp.org/Top10/). It covers both the backend (Express/Node) and frontend (React/Vite).
+This document assesses the **ynov_project** web application against the [OWASP Top 10:2025](https://owasp.org/Top10/). It covers the backend (Express/Node) and frontend (React/Vite).
 
 ---
 
 ## Summary
 
-| OWASP 2021 | Category | Status | Notes |
-|------------|----------|--------|--------|
+| OWASP 2025 | Category | Status | Notes |
+|------------|----------|--------|-------|
 | A01 | Broken Access Control | **OK** | Admin routes + **DB `is_admin` re-check**; ID validation on params |
-| A02 | Cryptographic Failures | **OK** | Passwords Argon2id (+ bcrypt legacy); reset token hashed (SHA-256); JWT signed |
-| A03 | Injection | **OK** | Parameterized queries (Knex); LIKE search escaped |
-| A04 | Insecure Design | **Partial** | Good validation; a few design gaps (see below) |
-| A05 | Security Misconfiguration | **Partial** | Helmet/CSP/HSTS, **hpp**; CORS and env need care in prod |
-| A06 | Vulnerable and Outdated Components | **Check** | Run `npm audit` regularly |
-| A07 | Identification and Authentication Failures | **OK** | Rate limiting, Argon2/bcrypt, optional MFA TOTP, secure reset flow |
-| A08 | Software and Data Integrity Failures | **OK** | JWT verification; no unsigned deserialization |
-| A09 | Security Logging and Monitoring Failures | **Gaps** | No structured audit log; minimal monitoring |
-| A10 | Server-Side Request Forgery (SSRF) | **N/A** | No server-side fetch of user-controlled URLs |
+| A02 | Security Misconfiguration | **Partial** | Helmet/CSP/HSTS, **hpp**; production env checks; CORS must be explicit in prod |
+| A03 | Software Supply Chain Failures | **Check** | Run **`npm audit`** regularly; lockfiles + dependency review |
+| A04 | Cryptographic Failures | **OK** | Argon2id/bcrypt; reset token hashed; JWT signed; TLS at reverse proxy |
+| A05 | Injection | **OK** | Parameterized Knex queries; LIKE escaped |
+| A06 | Insecure Design | **Partial** | Validation + transaction checkout; tune limits/CAPTCHA if abused |
+| A07 | Authentication Failures | **OK** | Rate limits; MFA TOTP optional; **access JWT in httpOnly cookie** + refresh rotation |
+| A08 | Software or Data Integrity Failures | **OK** | JWT verify; Clerk server verification; **CSRF** on cookie-backed mutating API |
+| A09 | Security Logging & Alerting Failures | **Partial** | **Structured JSON logs (Pino)**; **append-only `audit_logs`** for admin product/user actions; ship logs + alerts in production |
+| A10 | Mishandling of Exceptional Conditions | **Partial** | Central error handler returns generic message in prod; no fail-open auth paths identified |
+
+**Out of Top 10 scope (still relevant):** **SSRF** — no server-side fetch to user-controlled URLs (N/A). **XSS** — React default escaping + CSP; keep dependencies patched.
 
 ---
 
-## A01:2021 — Broken Access Control
+## Implemented controls (this codebase)
+
+| Control | Implementation |
+|--------|------------------|
+| Structured logging | **`pino`** + **`pino-http`** on the API; JSON to stdout; `req.log` in error handler; redact sensitive fields |
+| Audit trail | MySQL table **`audit_logs`** (`actor_user_id`, `action`, `resource_type`, `resource_id`, `metadata`, `ip`, `user_agent`, `created_at`); written on admin **product** create/update/delete and **user** create/update/delete |
+| Access token storage | Short-lived **access JWT** in **`httpOnly`** cookie (`path=/api`, `SameSite=Lax`, `Secure` in production); **opaque refresh** cookie unchanged |
+| CSRF | **`GET /api/auth/csrf-token`** sets readable `csrf_token` cookie; mutating requests **except** session-establishing auth endpoints require **`X-CSRF-Token`** matching the cookie |
+| Session refresh | **`POST /api/auth/refresh`** rotates refresh + sets new access cookie; frontend no longer stores JWT in memory |
+
+**Operational (not in code):** Log shipping (e.g. CloudWatch, Datadog, ELK), alerts on 5xx/401 spikes, **manual DB backups**, and **incident response runbooks** remain the operator’s responsibility (see ISO 27001 / org procedures).
+
+---
+
+## A01:2025 — Broken Access Control
 
 **Status: OK**
 
-- **Admin routes** (`/api/orders`, `/api/users`, `/api/admin/stats`, products write) use `requireAuth` + `requireAdmin`; **`requireAdmin` re-reads `is_admin` from MySQL** so demoted admins lose access immediately and JWT `is_admin` alone is not sufficient.
-- **Order and user detail** (`GET /orders/:id`, `GET /users/:id`) are admin-only; no object-level access for regular users (they cannot list or read others’ orders via API).
-- **Product IDs** in checkout and product routes are validated as integers; Knex uses parameterized queries, so no IDOR via injection.
-- **JWT** carries `id`, `email`, `is_admin`; admin flag is enforced server-side on every protected admin route.
-
-**Recommendation:** Ensure the frontend never exposes admin-only links or data to non-admin users (defense in depth). Backend already enforces.
+- Admin routes use `requireAuth` + `requireAdmin` with **`is_admin` re-read from MySQL**.
+- Order/user detail routes are admin-only; product IDs validated as integers; Knex parameterizes queries.
 
 ---
 
-## A02:2021 — Cryptographic Failures
-
-**Status: OK**
-
-- **Passwords:** Stored with **Argon2id** for new accounts; legacy **bcrypt** hashes still verified and can be upgraded on login. Never logged or returned in API responses. `PUBLIC_FIELDS` and auth responses exclude `password_hash`.
-- **Password reset:** Token is **SHA-256 hashed** before storage; raw token sent only once by email; expiry (1 hour) enforced.
-- **JWT:** Signed with `JWT_SECRET`; verified with `jwt.verify()`; expiry from `JWT_EXPIRES_IN` (default **24h**). Secret must be strong and kept in env (not in code).
-- **HTTPS:** Not enforced in code; HSTS enabled in production via Helmet. Ensure TLS is used in production.
-
-**Recommendation:** In production, use a strong `JWT_SECRET` (enforced: **≥64 characters** at startup). Consider shorter JWT expiry for admin (e.g. 1d) and refresh tokens for long-lived sessions.
-
----
-
-## A03:2021 — Injection
-
-**Status: OK**
-
-- **SQL:** All DB access uses **Knex**; queries are parameterized. No concatenation of user input into raw SQL. `db.raw('SELECT 1')` and `DATE(created_at)` use no user input.
-- **LIKE search:** Product and user search use **`escapeLike()`** so `%` and `_` are escaped, reducing LIKE wildcard abuse. The escaped string is passed as a single parameter to Knex.
-- **No NoSQL/OS/command injection:** No eval of user input; no shell execution.
-
-**Recommendation:** Keep using parameterized queries and escapeLike for any future search/filter that uses LIKE.
-
----
-
-## A04:2021 — Insecure Design
+## A02:2025 — Security Misconfiguration
 
 **Status: Partial**
 
-**Good:**
-
-- Checkout validates items, quantities, and stock in a transaction; no negative quantities or invalid product IDs.
-- Contact and checkout payloads validated (types, lengths, format); invalid input rejected with 400.
-- Admin login separated from normal login; admins cannot use standard login (403), reducing credential stuffing surface.
-- Forgot-password response is generic (no user enumeration).
-
-**Input validation (addressed):**
-
-- **Max lengths** enforced to match DB and prevent DoS/overflow: email/name 255; address 1024; contact message 50k; product name 255, description 65k, image_url 1024; reset token 500 chars.
-- **Search** (users, products): trimmed and capped at 200 chars before LIKE.
-- **Checkout:** items array capped at 100; quantity per line capped at 9999; name/email/address max lengths enforced.
-- **Auth:** name max 255; password max 72 (bcrypt/Argon2 limit); token (reset) max 500.
-
-**Addressed in code:**
-
-- **`POST /contact`:** Dedicated limiter — **15 requests / 15 min / IP** (in addition to global `/api` limit).
-- **`POST /checkout`:** Dedicated limiter — **30 requests / 15 min / IP** (in addition to global `/api` limit).
-
-**Remaining design notes:**
-
-- Tune limits per traffic; consider CAPTCHA on contact if abuse persists.
+- Helmet (CSP, HSTS in prod), `hpp`, body size limits, `x-powered-by` disabled.
+- **Production:** process exits if `CORS_ORIGIN` missing/`*` or `JWT_SECRET` is shorter than 64 characters.
+- **Risk:** Mis-set env on a host bypasses app checks if `NODE_ENV` is not `production` (always set `NODE_ENV=production` behind nginx).
 
 ---
 
-## A05:2021 — Security Misconfiguration
-
-**Status: Partial**
-
-**Good:**
-
-- **Helmet** in use: CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, HSTS in production.
-- **`x-powered-by`** disabled.
-- **CORS** configurable via `CORS_ORIGIN`; when set, only listed origins allowed; credentials supported for cookie use if needed.
-- **Body size** limited (`express.json({ limit: '100kb' })`).
-- **HTTP Parameter Pollution:** **`hpp`** middleware after JSON parsing reduces duplicate-parameter ambiguity on `req.query` / `req.body`.
-- **Environment:** Secrets (JWT, DB, Clerk) read from env; no hardcoded secrets in code.
-
-**Risks:**
-
-- If **`CORS_ORIGIN`** is not set, CORS allows `*` (all origins). In production, always set `CORS_ORIGIN` to the exact frontend origin(s).
-- **Error messages** in production hide details (generic “Internal server error”); stack traces not sent to client. Ensure logging/monitoring is in place (see A09).
-- **Debug/stack traces:** Do not enable in production; keep `NODE_ENV=production`.
-
-**Implemented:** On startup, when `NODE_ENV=production`, the process **exits** if `CORS_ORIGIN` is missing, empty, or contains `*`, or if `JWT_SECRET` is missing or shorter than **64** characters.
-
----
-
-## A06:2021 — Vulnerable and Outdated Components
+## A03:2025 — Software Supply Chain Failures
 
 **Status: Check**
 
-- Dependencies are not audited in this review. **Outdated or vulnerable packages** (e.g. in `express`, `knex`, `jsonwebtoken`, `bcrypt`, `react`, `vite`) can lead to known exploits.
-
-**Recommendation:**
-
-- Run **`npm audit`** (and `npm audit fix` where safe) in both `frontend` and `backend` regularly.
-- Track and update dependencies; consider Dependabot or similar.
-- After any major dependency upgrade, re-run tests and a quick security smoke check.
+- Run **`npm audit`** / **`npm audit fix`** in `backend/` and `frontend/` regularly; consider Dependabot or similar.
 
 ---
 
-## A07:2021 — Identification and Authentication Failures
+## A04:2025 — Cryptographic Failures
 
 **Status: OK**
 
-- **Login:** Rate-limited (10 attempts per 15 min); generic error message (“Invalid credentials”); Argon2/bcrypt for verification.
-- **Admin login:** Stricter limit (5 per 15 min); non-admins rejected with 403; same secure password check.
-- **MFA (TOTP):** Optional second factor for user/admin login; when enabled, `/auth/login` and `/auth/admin-login` return an MFA challenge, then `/auth/login/mfa` or `/auth/admin-login/mfa` validates a 6-digit code before issuing session tokens.
-- **MFA lifecycle:** Authenticated user can setup/enable/disable from profile via `/auth/mfa/setup`, `/auth/mfa/enable`, `/auth/mfa/disable`; status exposed by `/auth/mfa/status`.
-- **Registration:** Email/password/name validated; password length 6–72 (bcrypt/Argon2 limit); Argon2id hashing for new users; duplicate email returns 409.
-- **Password reset:** Cryptographically random token; hashed before storage; single use and expiry; generic message to avoid user enumeration.
-- **JWT:** Verified on every protected route; invalid/expired tokens get 401. No password in JWT payload.
-- **Clerk (OAuth):** Session token verified with Clerk secret; local user created/updated; JWT issued only after verification.
-
-**Recommendation:** Consider account lockout after N failed logins (e.g. 5) for a cooldown period, in addition to rate limiting.
+- Passwords: Argon2id (+ bcrypt legacy); reset token SHA-256 in DB.
+- JWT signed with `JWT_SECRET`; access token in **httpOnly** cookie reduces XSS exfiltration vs `localStorage`.
+- HTTPS: terminate TLS at nginx; HSTS in Helmet when `NODE_ENV=production`.
 
 ---
 
-## A08:2021 — Software and Data Integrity Failures
+## A05:2025 — Injection
 
 **Status: OK**
 
-- **JWT:** Signature verified with `jwt.verify()`; no “none” algorithm or key confusion; secret from env.
-- **Clerk:** Server-side verification with `verifyToken()` and `CLERK_SECRET_KEY`; no trust of client-only data for auth.
-- **No deserialization** of untrusted data (no `eval`, unsafe `JSON.parse` of user-controlled input in sensitive paths). JSON body is parsed for API input; validation is applied before use.
-- **Integrity of dependencies:** Not verified in this audit; see A06.
+- Knex parameterized queries; `escapeLike()` for search patterns.
 
 ---
 
-## A09:2021 — Security Logging and Monitoring Failures
+## A06:2025 — Insecure Design
 
-**Status: Gaps**
+**Status: Partial**
 
-**Current state:**
-
-- **Error handler** logs errors with `console.error(err)`; production responses are generic.
-- **Admin login** logs a warning when a non-admin tries admin login (`console.warn(...)`).
-- No **structured audit log** (e.g. who created/updated/deleted which product or user, or when orders are listed).
-- No **alerting** or **monitoring** (failed logins, spikes, 5xx rates) visible in the codebase.
-
-**Risks:**
-
-- Hard to detect abuse (e.g. brute force, mass contact spam, or inventory abuse) without logs and metrics.
-- No audit trail for admin actions (compliance or forensics).
-
-**Recommendation:**
-
-- Add **structured logging** (e.g. JSON) with request id, user id (if any), route, status, and duration.
-- Log **security-relevant events**: failed login, admin login attempt (success/failure), password reset request, admin create/update/delete on products/users.
-- In production, send logs to a central system (e.g. CloudWatch, Datadog, ELK) and set up **alerts** on repeated 401/403, 5xx, or unusual traffic.
+- Checkout uses transactions and stock checks; generic forgot-password response.
+- **Recommendation:** CAPTCHA on contact if automated abuse appears.
 
 ---
 
-## A10:2021 — Server-Side Request Forgery (SSRF)
+## A07:2025 — Authentication Failures
 
-**Status: N/A**
+**Status: OK**
 
-- The app does **not** issue server-side HTTP/HTTPS requests to URLs derived from user input (e.g. no “fetch URL” or “webhook URL” from the client). Contact form and checkout do not trigger outbound requests to user-controlled hosts.
-- **Email** (password reset) is sent to addresses from the DB (post signup/reset flow), not from arbitrary client input as a “URL” target. No SSRF vector identified.
+- Login/admin-login rate limits; MFA (TOTP + backup codes) for accounts that enable it.
+- **Access JWT** delivered via **httpOnly cookie**; refresh token opaque + **httpOnly**; **CSRF** on state-changing API calls when cookies are sent.
 
-**Recommendation:** If you later add features that fetch URLs (e.g. thumbnails, webhooks), validate and allowlist schemes and hosts and avoid sending internal secrets to user-controlled destinations.
+---
+
+## A08:2025 — Software or Data Integrity Failures
+
+**Status: OK**
+
+- `jwt.verify` for access tokens; Clerk `verifyToken` for OAuth.
+- **CSRF** mitigates cross-site misuse of cookie-based sessions on mutating methods.
+
+---
+
+## A09:2025 — Security Logging & Alerting Failures
+
+**Status: Partial**
+
+- **Pino** JSON logs with request correlation via `pino-http` / `req.id`.
+- **Audit** rows for sensitive admin actions (products, users).
+- **Recommendation:** Forward logs to a SIEM; alert on error rate, auth anomalies, and repeated 403/CSRF failures.
+
+---
+
+## A10:2025 — Mishandling of Exceptional Conditions
+
+**Status: Partial**
+
+- Global handler logs errors; production clients get generic **500** message.
+- **Recommendation:** Map known DB/driver errors to safe responses; avoid leaking internals in non-prod logs sent to clients.
 
 ---
 
 ## Frontend (brief)
 
-- **XSS:** No `dangerouslySetInnerHTML` or `innerHTML` found; React escapes text by default. User-controlled content (e.g. product names, descriptions) is rendered as text, which reduces XSS risk.
-- **Sensitive data:** JWT is stored in **localStorage**. If the site is vulnerable to XSS later (e.g. via a vulnerable dependency), the token could be stolen. Mitigations: keep CSP strict, avoid risky dependencies, consider httpOnly cookies for tokens if you move to cookie-based auth.
-- **CSRF:** State-changing operations use **JSON + `Authorization: Bearer`**. No cookie-based session for API auth, so classic form-based CSRF is less of an issue. CORS should be restricted in production to the frontend origin.
+- **XSS:** No `dangerouslySetInnerHTML` for user HTML; React text escaping + CSP.
+- **Tokens:** Access JWT **not** in JavaScript; `credentials: 'include'` for API calls.
+- **CSRF:** Client obtains token via **`/api/auth/csrf-token`** before mutating requests.
 
 ---
 
 ## Quick checklist for production
 
-| Item | Status | Notes |
-|------|--------|--------|
-| `CORS_ORIGIN` exact origin(s), not `*` | **Enforced in prod** | `backend/src/index.js` exits on empty / `*` when `NODE_ENV=production`. Docker Compose example sets `https://ytechspace.duckdns.org`. |
-| Strong random `JWT_SECRET` | **Enforced in prod** | Minimum **64 characters** at startup in production; rotate by issuing new secret and forcing re-login (no key rotation built-in). |
-| `npm audit` / `npm audit fix` | **Manual** | Run regularly in `backend/` and `frontend/`; track Dependabot or similar. |
-| HTTPS + HSTS | **When using repo nginx** | `nginx/default.conf`: TLS on 443 + `Strict-Transport-Security`. Terminate TLS at proxy; backend behind Docker network. |
-| Rate limit contact + checkout + payments | **In code** | Global `/api`: **100**/15min/IP; `POST /contact`: 15/15min; `POST /checkout`: 30/15min; `POST /payments/create-intent`: **20/min**; login/admin still have route-specific limits. |
-| Structured logging + admin audit log | **Open** | Still `console` only; add JSON logs + security event stream when you deploy. |
-| Startup env validation | **In code** | See `assertProductionSafeConfig()` in `backend/src/index.js`. |
-
-**Production note:** With `NODE_ENV=production`, Express uses `trust proxy` (1 hop) so per-IP rate limits see the real client behind nginx.
-
----
-
-## Roadmap (common “enterprise auth” advice — not in this repo yet)
-
-- **Access JWT + refresh in httpOnly cookie:** Removes tokens from `localStorage` and enables server-side revocation; requires **CSRF protection** for cookie-using endpoints, `credentials: true` + strict CORS, and frontend changes.
-- **Central validation (e.g. Zod):** Apply incrementally per router; Knex already parameterizes SQL — priority is consistency and catching bad shapes early.
-- **Structured logging (e.g. pino):** Replace ad-hoc `console` for production forensics and alerts.
-
-**Not recommended here:** `express-mongo-sanitize` targets MongoDB; this stack uses **MySQL**. **`xss-clean`** is largely unmaintained; rely on **React escaping**, **CSP**, and **input validation** instead.
+| Item | Notes |
+|------|--------|
+| `CORS_ORIGIN` exact origin(s) | Enforced at startup when `NODE_ENV=production` |
+| Strong `JWT_SECRET` (≥64 chars) | Enforced in production |
+| `npm audit` | Run regularly |
+| HTTPS + HSTS | **nginx** + Helmet |
+| Structured logs | **Pino** — aggregate in your platform |
+| Admin audit | **`audit_logs`** table + migration |
+| httpOnly access JWT + CSRF | **Enabled** in current API |
+| DB backups / incident playbooks | **Operator / org** — not automated in repo |
 
 ---
 
-*Audit based on OWASP Top 10 2021. Codebase reviewed: backend (Express, auth, products, users, orders, checkout, contact, admin), frontend (API client, no raw HTML).*
+## Roadmap (optional hardening)
+
+- Per-role JWT claims or shorter JWT TTL for admins only.
+- Central schema validation (e.g. Zod) on routers.
+- Read replicas / backup verification for RTO/RPO targets.
+
+---
+
+*Audit based on **OWASP Top 10:2025**. Codebase reviewed: backend (Express, auth, products, users, orders, checkout, contact, admin), frontend (API client, React app).*

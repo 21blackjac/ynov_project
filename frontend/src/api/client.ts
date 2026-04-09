@@ -1,5 +1,3 @@
-import { parseJwtPayload } from '../utils/jwt';
-
 export interface ApiError {
   message: string;
   errors?: string[];
@@ -9,15 +7,42 @@ export const API_BASE_URL = import.meta.env.PROD
   ? '/api'
   : import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api';
 
-/** Access JWT kept in memory (not localStorage) to reduce XSS token theft. Refresh uses httpOnly cookie. */
-let accessTokenMemory: string | null = null;
+/** Access JWT is httpOnly (path /api); do not store in JS. CSRF header required for mutating requests. */
+let csrfToken: string | null = null;
+let csrfPromise: Promise<void> | null = null;
 
-export function getAuthToken(): string | null {
-  return accessTokenMemory;
+export function resetCsrfToken() {
+  csrfToken = null;
 }
 
-export function setAuthToken(token: string | null) {
-  accessTokenMemory = token;
+/**
+ * Fetches CSRF token (double-submit cookie + header value) for POST/PUT/PATCH/DELETE.
+ */
+export async function ensureCsrfToken(): Promise<void> {
+  if (csrfToken) return;
+  if (csrfPromise) return csrfPromise;
+  csrfPromise = (async () => {
+    const res = await fetch(`${API_BASE_URL}/auth/csrf-token`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!res.ok) throw new Error('CSRF init failed');
+    const data = (await res.json()) as { csrfToken: string };
+    csrfToken = data.csrfToken;
+  })().finally(() => {
+    csrfPromise = null;
+  });
+  return csrfPromise;
+}
+
+/** @deprecated Tokens are httpOnly — kept for gradual migration; always null. */
+export function getAuthToken(): string | null {
+  return null;
+}
+
+/** @deprecated No-op; session uses cookies. */
+export function setAuthToken(_token: string | null) {
+  /* httpOnly cookie set by server */
 }
 
 let refreshInFlight: Promise<boolean> | null = null;
@@ -33,12 +58,9 @@ export async function refreshAccessToken(): Promise<boolean> {
       });
       const text = await res.text();
       if (!res.ok) return false;
-      const data = text ? (JSON.parse(text) as { accessToken?: string }) : null;
-      if (data?.accessToken) {
-        setAuthToken(data.accessToken);
-        return true;
-      }
-      return false;
+      if (!text) return true;
+      const data = JSON.parse(text) as { ok?: boolean };
+      return data.ok === true;
     } catch {
       return false;
     } finally {
@@ -50,15 +72,19 @@ export async function refreshAccessToken(): Promise<boolean> {
 
 export async function logoutApi(): Promise<void> {
   try {
+    await ensureCsrfToken();
     await fetch(`${API_BASE_URL}/auth/logout`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(csrfToken && { 'X-CSRF-Token': csrfToken }),
+      },
     });
   } catch {
     /* ignore network errors */
   }
-  setAuthToken(null);
+  resetCsrfToken();
 }
 
 const SESSION_EXPIRED_MSG = 'Invalid or expired token';
@@ -68,11 +94,15 @@ async function request<T>(
   options: RequestInit = {},
   isRetry = false,
 ): Promise<T> {
-  const token = getAuthToken();
+  const method = (options.method || 'GET').toUpperCase();
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    await ensureCsrfToken();
+  }
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
-    ...(token && { Authorization: `Bearer ${token}` }),
+    ...(csrfToken && { 'X-CSRF-Token': csrfToken }),
   };
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -88,7 +118,6 @@ async function request<T>(
     const error: ApiError = data || { message: 'Request failed' };
     if (
       res.status === 401 &&
-      token &&
       error.message === SESSION_EXPIRED_MSG &&
       !isRetry
     ) {
@@ -96,11 +125,11 @@ async function request<T>(
       if (refreshed) {
         return request<T>(path, options, true);
       }
-      const payload = parseJwtPayload(token);
-      const wasAdmin = !!payload?.is_admin;
-      setAuthToken(null);
+      const wasAdmin = sessionStorage.getItem('auth_was_admin') === '1';
       window.dispatchEvent(
-        new CustomEvent('auth:session-expired', { detail: { wasAdmin } }),
+        new CustomEvent('auth:session-expired', {
+          detail: { wasAdmin },
+        }),
       );
     }
     throw error;

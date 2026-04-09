@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const dotenv = require('dotenv');
 const express = require('express');
 const cors = require('cors');
@@ -5,8 +6,11 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
 const cookieParser = require('cookie-parser');
+const pinoHttp = require('pino-http');
 
 const { db, testConnection } = require('./db');
+const logger = require('./utils/logger');
+const { csrfProtection } = require('./middleware/csrf');
 
 dotenv.config();
 
@@ -18,24 +22,17 @@ function assertProductionSafeConfig() {
 
   const origin = process.env.CORS_ORIGIN;
   if (!origin || !origin.trim()) {
-    // eslint-disable-next-line no-console
-    console.error(
-      'FATAL: CORS_ORIGIN must be set to your frontend origin(s) in production (not empty).'
-    );
+    logger.error('FATAL: CORS_ORIGIN must be set to your frontend origin(s) in production (not empty).');
     process.exit(1);
   }
   if (origin.split(',').some((o) => o.trim() === '*')) {
-    // eslint-disable-next-line no-console
-    console.error('FATAL: CORS_ORIGIN must not use * in production.');
+    logger.error('FATAL: CORS_ORIGIN must not use * in production.');
     process.exit(1);
   }
 
   const secret = process.env.JWT_SECRET;
   if (!secret || String(secret).length < 64) {
-    // eslint-disable-next-line no-console
-    console.error(
-      'FATAL: JWT_SECRET must be set and at least 64 characters long in production.'
-    );
+    logger.error('FATAL: JWT_SECRET must be set and at least 64 characters long in production.');
     process.exit(1);
   }
 }
@@ -84,10 +81,16 @@ app.use(
       : '*',
     credentials: !!corsOrigin,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-Id'],
   })
 );
 app.use(cookieParser());
+app.use(
+  pinoHttp({
+    logger,
+    genReqId: (req) => req.headers['x-request-id'] || crypto.randomUUID(),
+  })
+);
 app.use(express.json({ limit: '100kb' }));
 app.use(hpp());
 
@@ -107,6 +110,7 @@ app.get('/health', (req, res) => {
 
 // Base API router
 const apiRouter = express.Router();
+apiRouter.use(csrfProtection);
 
 // Simple status endpoint that also checks DB connectivity
 apiRouter.get('/status', async (req, res, next) => {
@@ -149,7 +153,8 @@ app.use('/api', apiRouter);
 // Central error handler
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  console.error(err);
+  const log = req.log || logger;
+  log.error({ err }, err.message || 'unhandled error');
   const status = err.status || 500;
   const isProd = process.env.NODE_ENV === 'production';
   res.status(status).json({
@@ -158,6 +163,6 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, async () => {
-  console.log(`Backend API listening on port ${PORT}`);
+  logger.info({ port: PORT }, 'Backend API listening');
   await testConnection();
 });

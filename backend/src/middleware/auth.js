@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { db } = require('../db');
+const { ACCESS_TOKEN_COOKIE } = require('../utils/accessTokenCookie');
 
 function getTokenFromHeader(req) {
   const authHeader = req.headers.authorization || '';
@@ -7,8 +8,16 @@ function getTokenFromHeader(req) {
   return authHeader.slice('Bearer '.length).trim();
 }
 
+function getTokenFromRequest(req) {
+  const fromCookie = req.cookies?.[ACCESS_TOKEN_COOKIE];
+  if (fromCookie && typeof fromCookie === 'string' && fromCookie.trim()) {
+    return fromCookie.trim();
+  }
+  return getTokenFromHeader(req);
+}
+
 function authOptional(req, res, next) {
-  const token = getTokenFromHeader(req);
+  const token = getTokenFromRequest(req);
   if (!token) {
     req.user = null;
     return next();
@@ -29,7 +38,7 @@ function authOptional(req, res, next) {
 }
 
 function requireAuth(req, res, next) {
-  const token = getTokenFromHeader(req);
+  const token = getTokenFromRequest(req);
   if (!token) {
     return res.status(401).json({ message: 'Authentication required' });
   }
@@ -70,6 +79,7 @@ async function requireAdmin(req, res, next) {
 module.exports = {
   authOptional,
   requireAuth,
-  requireAdmin
+  requireAdmin,
+  getTokenFromRequest,
 };
 

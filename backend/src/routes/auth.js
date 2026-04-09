@@ -17,6 +17,8 @@ const {
   COOKIE_NAME,
   REFRESH_MAX_AGE_MS,
 } = require('../utils/refreshTokens');
+const { setAccessTokenCookie, clearAccessTokenCookie } = require('../utils/accessTokenCookie');
+const logger = require('../utils/logger');
 const { generateSecret, verifyTotp, buildOtpAuthUrl } = require('../utils/totp');
 const { hashBackupCode, tryConsumeBackupCode, verifyMfaStepUp } = require('../utils/mfaUser');
 
@@ -98,6 +100,7 @@ async function issueAuthSession(res, user) {
     expires_at: expiresAt,
   });
   setRefreshCookie(res, raw);
+  setAccessTokenCookie(res, accessToken);
   return accessToken;
 }
 
@@ -178,6 +181,19 @@ const sensitiveDataLimiter = rateLimit({
   message: {
     message: 'Too many data requests, please try again later'
   }
+});
+
+/** Readable cookie + JSON body for double-submit CSRF on mutating /api/* requests. */
+router.get('/csrf-token', (req, res) => {
+  const token = crypto.randomBytes(32).toString('hex');
+  res.cookie('csrf_token', token, {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api',
+    maxAge: 24 * 60 * 60 * 1000,
+  });
+  res.json({ csrfToken: token });
 });
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
@@ -309,7 +325,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       });
     }
 
-    const accessToken = await issueAuthSession(res, {
+    await issueAuthSession(res, {
       id: user.id,
       email: user.email,
       is_admin: false
@@ -321,8 +337,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
         email: user.email,
         name: user.name,
         is_admin: false
-      },
-      accessToken
+      }
     });
   } catch (err) {
     next(err);
@@ -358,7 +373,7 @@ router.post('/login/mfa', loginLimiter, async (req, res, next) => {
       }
     }
 
-    const accessToken = await issueAuthSession(res, {
+    await issueAuthSession(res, {
       id: user.id,
       email: user.email,
       is_admin: false,
@@ -370,7 +385,6 @@ router.post('/login/mfa', loginLimiter, async (req, res, next) => {
         name: user.name,
         is_admin: false,
       },
-      accessToken,
     });
   } catch (err) {
     return next(err);
@@ -477,17 +491,20 @@ router.post('/refresh', refreshEndpointLimiter, async (req, res, next) => {
   try {
     const raw = req.cookies?.[COOKIE_NAME];
     if (!raw || typeof raw !== 'string') {
+      clearAccessTokenCookie(res);
       return res.status(401).json({ message: 'No refresh session' });
     }
     const tokenHash = hashToken(raw);
     const row = await db('refresh_tokens').where({ token_hash: tokenHash }).first();
     if (!row) {
       clearRefreshCookie(res);
+      clearAccessTokenCookie(res);
       return res.status(401).json({ message: 'Invalid or expired session' });
     }
     if (new Date(row.expires_at) < new Date()) {
       await db('refresh_tokens').where({ id: row.id }).del();
       clearRefreshCookie(res);
+      clearAccessTokenCookie(res);
       return res.status(401).json({ message: 'Invalid or expired session' });
     }
     const user = await db('users')
@@ -497,11 +514,12 @@ router.post('/refresh', refreshEndpointLimiter, async (req, res, next) => {
     if (!user) {
       await db('refresh_tokens').where({ id: row.id }).del();
       clearRefreshCookie(res);
+      clearAccessTokenCookie(res);
       return res.status(401).json({ message: 'User not found' });
     }
     await db('refresh_tokens').where({ id: row.id }).del();
-    const accessToken = await issueAuthSession(res, user);
-    res.json({ accessToken });
+    await issueAuthSession(res, user);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
@@ -514,6 +532,7 @@ router.post('/logout', async (req, res, next) => {
       await db('refresh_tokens').where({ token_hash: hashToken(raw) }).del();
     }
     clearRefreshCookie(res);
+    clearAccessTokenCookie(res);
     res.status(204).end();
   } catch (err) {
     next(err);
@@ -545,7 +564,7 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
     }
 
     if (!user.is_admin) {
-      console.warn('Admin login rejected: non-admin user id=', user.id);
+      logger.warn({ userId: user.id }, 'Admin login rejected: non-admin user');
       return res.status(403).json({ message: 'Admin access only' });
     }
 
@@ -556,7 +575,7 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
       });
     }
 
-    const accessToken = await issueAuthSession(res, {
+    await issueAuthSession(res, {
       id: user.id,
       email: user.email,
       is_admin: true
@@ -568,8 +587,7 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
         email: user.email,
         name: user.name,
         is_admin: true
-      },
-      accessToken
+      }
     });
   } catch (err) {
     next(err);
@@ -605,7 +623,7 @@ router.post('/admin-login/mfa', adminLoginLimiter, async (req, res, next) => {
       }
     }
 
-    const accessToken = await issueAuthSession(res, {
+    await issueAuthSession(res, {
       id: user.id,
       email: user.email,
       is_admin: true,
@@ -617,7 +635,6 @@ router.post('/admin-login/mfa', adminLoginLimiter, async (req, res, next) => {
         name: user.name,
         is_admin: true,
       },
-      accessToken,
     });
   } catch (err) {
     return next(err);
@@ -705,6 +722,7 @@ router.post('/mfa/enable', requireAuth, async (req, res, next) => {
     });
     await revokeAllRefreshTokensForUser(req.user.id);
     clearRefreshCookie(res);
+    clearAccessTokenCookie(res);
     return res.json({ enabled: true, backupCodes });
   } catch (err) {
     if (isMissingMfaColumn(err)) {
@@ -745,6 +763,7 @@ router.post('/mfa/disable', requireAuth, async (req, res, next) => {
     });
     await revokeAllRefreshTokensForUser(req.user.id);
     clearRefreshCookie(res);
+    clearAccessTokenCookie(res);
     return res.json({ enabled: false });
   } catch (err) {
     if (isMissingMfaColumn(err)) {
@@ -986,7 +1005,7 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
         .first();
     }
 
-    const accessToken = await issueAuthSession(res, user);
+    await issueAuthSession(res, user);
 
     return res.json({
       user: {
@@ -995,7 +1014,6 @@ router.post('/clerk-login', loginLimiter, async (req, res, next) => {
         name: user.name,
         is_admin: !!user.is_admin,
       },
-      accessToken,
       clerkToken: token,
     });
 
@@ -1078,6 +1096,8 @@ router.put('/me', requireAuth, async (req, res, next) => {
 
     if (updates.password_hash) {
       await revokeAllRefreshTokensForUser(user.id);
+      clearRefreshCookie(res);
+      clearAccessTokenCookie(res);
     }
 
     const updatedUser = await fetchUserProfileRow(req.user.id);

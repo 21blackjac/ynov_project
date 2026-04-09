@@ -22,7 +22,7 @@ import type {
   LoginResponse,
 } from '../api/auth';
 import {
-  setAuthToken,
+  resetCsrfToken,
   refreshAccessToken,
   logoutApi,
 } from '../api/client';
@@ -44,8 +44,8 @@ interface AuthContextValue {
   logout: () => void;
   updateProfile: (payload: UpdateProfilePayload) => Promise<void>;
   deleteAccount: (confirmEmail: string) => Promise<void>;
-  /** Set access token from Clerk exchange (refresh cookie is set by the same response). */
-  setSessionFromToken: (accessToken: string) => Promise<void>;
+  /** Load current user after Clerk or cookie-based session (access JWT is httpOnly). */
+  setSessionFromToken: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -58,6 +58,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      sessionStorage.setItem('auth_was_admin', user.is_admin ? '1' : '0');
+    } else {
+      sessionStorage.removeItem('auth_was_admin');
+    }
+  }, [user]);
 
   useEffect(() => {
     let isMounted = true;
@@ -93,8 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isMfaChallenge(res)) {
         return res;
       }
-      setAuthToken(res.accessToken);
-      setUser(res.user);
+      const me = await fetchMe();
+      setUser(me.user);
       return null;
     } catch (err: unknown) {
       void logoutApi();
@@ -127,8 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isMfaChallenge(res)) {
         return res;
       }
-      setAuthToken(res.accessToken);
-      setUser(res.user);
+      const me = await fetchMe();
+      setUser(me.user);
       return null;
     } catch (err: unknown) {
       void logoutApi();
@@ -141,9 +149,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function handleVerifyLoginMfa(mfaToken: string, code: string) {
     setError(null);
     try {
-      const res = await apiVerifyLoginMfa(mfaToken, code);
-      setAuthToken(res.accessToken);
-      setUser(res.user);
+      await apiVerifyLoginMfa(mfaToken, code);
+      const me = await fetchMe();
+      setUser(me.user);
     } catch (err: unknown) {
       void logoutApi();
       setUser(null);
@@ -155,9 +163,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function handleVerifyAdminLoginMfa(mfaToken: string, code: string) {
     setError(null);
     try {
-      const res = await apiVerifyAdminLoginMfa(mfaToken, code);
-      setAuthToken(res.accessToken);
-      setUser(res.user);
+      await apiVerifyAdminLoginMfa(mfaToken, code);
+      const me = await fetchMe();
+      setUser(me.user);
     } catch (err: unknown) {
       void logoutApi();
       setUser(null);
@@ -170,6 +178,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const res = await apiUpdateProfile(payload);
+      if (payload.newPassword) {
+        setUser(null);
+        resetCsrfToken();
+        try {
+          await logoutApi();
+        } catch {
+          /* cookies may already be cleared server-side */
+        }
+        return;
+      }
       setUser(res.user);
     } catch (err: unknown) {
       setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Profile update failed');
@@ -211,14 +229,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logout,
     updateProfile: handleUpdateProfile,
     deleteAccount: handleDeleteAccount,
-    setSessionFromToken: async (accessToken: string) => {
+    setSessionFromToken: async () => {
       setError(null);
       try {
-        setAuthToken(accessToken);
         const me = await fetchMe();
         setUser(me.user);
       } catch {
-        setAuthToken(null);
         setUser(null);
       }
     },

@@ -1,10 +1,9 @@
 import {
   apiClient,
   API_BASE_URL,
-  getAuthToken,
   logoutApi,
+  refreshAccessToken,
 } from './client';
-import { parseJwtPayload } from '../utils/jwt';
 
 export interface User {
   id: number;
@@ -16,7 +15,6 @@ export interface User {
 
 export interface AuthResponse {
   user: User;
-  accessToken: string;
 }
 
 export interface MfaChallengeResponse {
@@ -101,14 +99,24 @@ export function resetPassword(token: string, password: string) {
 
 /** RGPD / Loi 09-08 — télécharge une copie JSON des données personnelles. */
 export async function downloadMyDataExport(): Promise<void> {
-  const token = getAuthToken();
-  if (!token) {
-    throw new Error('Not authenticated');
+  const tryFetch = () =>
+    fetch(`${API_BASE_URL}/auth/me/data-export`, {
+      credentials: 'include',
+    });
+
+  let res = await tryFetch();
+  if (res.status === 401) {
+    const ok = await refreshAccessToken();
+    if (!ok) {
+      const wasAdmin = sessionStorage.getItem('auth_was_admin') === '1';
+      void logoutApi();
+      window.dispatchEvent(
+        new CustomEvent('auth:session-expired', { detail: { wasAdmin } }),
+      );
+      throw new Error('Not authenticated');
+    }
+    res = await tryFetch();
   }
-  const res = await fetch(`${API_BASE_URL}/auth/me/data-export`, {
-    credentials: 'include',
-    headers: { Authorization: `Bearer ${token}` },
-  });
   const text = await res.text();
   if (!res.ok) {
     let err: { message?: string } = { message: 'Export failed' };
@@ -116,15 +124,6 @@ export async function downloadMyDataExport(): Promise<void> {
       err = JSON.parse(text);
     } catch {
       /* ignore */
-    }
-    if (res.status === 401 && token && err.message === 'Invalid or expired token') {
-      const payload = parseJwtPayload(token);
-      void logoutApi();
-      window.dispatchEvent(
-        new CustomEvent('auth:session-expired', {
-          detail: { wasAdmin: !!payload?.is_admin },
-        }),
-      );
     }
     throw err;
   }
