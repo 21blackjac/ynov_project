@@ -161,7 +161,11 @@ export function AdminDashboardPage() {
                       color: '#e2e8f0',
                     }}
                     labelStyle={{ color: '#94a3b8' }}
-                    formatter={(value: number) => [`DH${Number(Number(value) % 1 === 0 ? Number(value) : Number(value).toFixed(2))}`, 'Revenue']}
+                    formatter={(value) => {
+                      const n = Number(value ?? 0);
+                      const formatted = Number(n % 1 === 0 ? n : n.toFixed(2));
+                      return [`DH${formatted}`, 'Revenue'];
+                    }}
                     labelFormatter={(label) => (label ? new Date(label).toLocaleDateString() : '')}
                   />
                   <Area
@@ -195,7 +199,9 @@ export function AdminDashboardPage() {
                     cx="50%"
                     cy="50%"
                     outerRadius={100}
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    label={({ name, percent }) =>
+                      `${name} ${percent != null ? (percent * 100).toFixed(0) : 0}%`
+                    }
                     labelLine={{ stroke: '#94a3b8' }}
                   >
                     {ordersByStatusData.map((_, index) => (
@@ -209,7 +215,7 @@ export function AdminDashboardPage() {
                       borderRadius: '8px',
                       color: '#e2e8f0',
                     }}
-                    formatter={(value: number, name: string) => [value, name]}
+                    formatter={(value, name) => [value ?? 0, String(name)]}
                   />
                   <Legend
                     wrapperStyle={{ color: '#94a3b8' }}

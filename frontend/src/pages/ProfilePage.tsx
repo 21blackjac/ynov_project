@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import {
@@ -16,6 +16,7 @@ export function ProfilePage() {
   const { user, updateProfile, deleteAccount } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
   const [name, setName] = useState(user?.name ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -62,6 +63,16 @@ export function ProfilePage() {
       mounted = false;
     };
   }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const st = location.state as { highlightMfa?: boolean } | null;
+    if (!st?.highlightMfa) return;
+    requestAnimationFrame(() => {
+      document.getElementById('mfa-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    navigate(location.pathname, { replace: true, state: {} });
+  }, [user, location.pathname, location.state, navigate]);
 
   if (!user) {
     return (
@@ -261,7 +272,7 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section className="page-section">
+      <section className="page-section" id="mfa-section">
         <div className="page-card page-card-narrow">
           <h2 className="checkout-section-title">Multi-factor authentication (MFA)</h2>
           <p className="page-subtitle">

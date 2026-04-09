@@ -356,6 +356,11 @@ function AppHeader() {
         </div>
         {user ? (
           <>
+            {!user.is_admin && (
+              <Link to="/account/security" className="app-nav-link">
+                {t('nav.security')}
+              </Link>
+            )}
             <Link to="/profile" className="user-chip">
               {user.name} {user.is_admin ? t('nav.adminSuffix') : ''}
             </Link>
@@ -406,6 +411,14 @@ function App() {
                         element={
                           <ProtectedRoute>
                             <ProfilePage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="/account/security"
+                        element={
+                          <ProtectedRoute>
+                            <Navigate to="/profile" replace state={{ highlightMfa: true }} />
                           </ProtectedRoute>
                         }
                       />

@@ -8,6 +8,10 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { translateApiError } from '../utils/translateApiError';
 import { API_BASE_URL } from '../api/client';
+import { fetchMe, getMfaStatus } from '../api/auth';
+
+/** When true (default), after password/Clerk login, users without MFA are sent to Profile to set it up. Set VITE_PROMPT_MFA_AFTER_LOGIN=false to disable. */
+const PROMPT_MFA_AFTER_LOGIN = import.meta.env.VITE_PROMPT_MFA_AFTER_LOGIN !== 'false';
 
 export function LoginPage() {
   const { login, verifyLoginMfa, error, setSessionFromToken } = useAuth();
@@ -29,6 +33,28 @@ export function LoginPage() {
   const { t } = useI18n();
 
   const CLERK_OAUTH_RETURN_KEY = 'clerk_oauth_return';
+
+  async function goAfterSuccessfulLogin() {
+    if (!PROMPT_MFA_AFTER_LOGIN) {
+      navigate(from, { replace: true });
+      return;
+    }
+    try {
+      const me = await fetchMe();
+      if (me.user.is_admin) {
+        navigate(from, { replace: true });
+        return;
+      }
+      const s = await getMfaStatus();
+      if (!s.enabled) {
+        navigate('/profile', { replace: true, state: { highlightMfa: true } });
+        return;
+      }
+    } catch {
+      /* ignore — still send user onward */
+    }
+    navigate(from, { replace: true });
+  }
 
   useEffect(() => {
     if (!isSignedIn) return;
@@ -77,7 +103,7 @@ export function LoginPage() {
         const data = JSON.parse(text) as { accessToken: string };
         await setSessionFromToken(data.accessToken);
 
-        navigate(from, { replace: true });
+        await goAfterSuccessfulLogin();
       } catch (err) {
         console.error('Clerk sync error:', err);
         setClerkSyncError(
@@ -126,7 +152,7 @@ export function LoginPage() {
         setMfaCode('');
         return;
       }
-      navigate(from, { replace: true });
+      await goAfterSuccessfulLogin();
     } catch {
       // error already set in context
     } finally {
