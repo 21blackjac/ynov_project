@@ -3,7 +3,13 @@ import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
-import { downloadMyDataExport } from '../api/auth';
+import {
+  downloadMyDataExport,
+  getMfaStatus,
+  setupMfa,
+  enableMfa,
+  disableMfa,
+} from '../api/auth';
 import { translateApiError } from '../utils/translateApiError';
 
 export function ProfilePage() {
@@ -22,10 +28,40 @@ export function ProfilePage() {
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
   const [dataError, setDataError] = useState<string | null>(null);
   const [dataSuccess, setDataSuccess] = useState<string | null>(null);
+  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [mfaLoading, setMfaLoading] = useState(true);
+  const [mfaSecret, setMfaSecret] = useState<string | null>(null);
+  const [mfaOtpAuthUrl, setMfaOtpAuthUrl] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaDisablePassword, setMfaDisablePassword] = useState('');
+  const [mfaBackupCodes, setMfaBackupCodes] = useState<string[]>([]);
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaError, setMfaError] = useState<string | null>(null);
+  const [mfaSuccess, setMfaSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (user?.name) setName(user.name);
   }, [user?.name]);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadMfaStatus() {
+      if (!user) return;
+      setMfaLoading(true);
+      try {
+        const res = await getMfaStatus();
+        if (mounted) setMfaEnabled(res.enabled);
+      } catch {
+        if (mounted) setMfaEnabled(false);
+      } finally {
+        if (mounted) setMfaLoading(false);
+      }
+    }
+    void loadMfaStatus();
+    return () => {
+      mounted = false;
+    };
+  }, [user]);
 
   if (!user) {
     return (
@@ -94,6 +130,62 @@ export function ProfilePage() {
       setDataError(translateApiError(err, t));
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function handleMfaSetup() {
+    setMfaError(null);
+    setMfaSuccess(null);
+    setMfaBusy(true);
+    try {
+      const res = await setupMfa();
+      setMfaSecret(res.secret);
+      setMfaOtpAuthUrl(res.otpAuthUrl);
+      setMfaCode('');
+      setMfaBackupCodes([]);
+      setMfaSuccess('MFA setup started. Add this secret to your authenticator app and verify below.');
+    } catch (err: unknown) {
+      setMfaError(translateApiError(err, t));
+    } finally {
+      setMfaBusy(false);
+    }
+  }
+
+  async function handleEnableMfa() {
+    setMfaError(null);
+    setMfaSuccess(null);
+    setMfaBusy(true);
+    try {
+      const res = await enableMfa(mfaCode);
+      setMfaEnabled(true);
+      setMfaSecret(null);
+      setMfaOtpAuthUrl(null);
+      setMfaCode('');
+      setMfaDisablePassword('');
+      setMfaBackupCodes(res.backupCodes || []);
+      setMfaSuccess('MFA enabled. Please sign in again on other devices.');
+    } catch (err: unknown) {
+      setMfaError(translateApiError(err, t));
+    } finally {
+      setMfaBusy(false);
+    }
+  }
+
+  async function handleDisableMfa() {
+    setMfaError(null);
+    setMfaSuccess(null);
+    setMfaBusy(true);
+    try {
+      await disableMfa(mfaCode, mfaDisablePassword);
+      setMfaEnabled(false);
+      setMfaCode('');
+      setMfaDisablePassword('');
+      setMfaBackupCodes([]);
+      setMfaSuccess('MFA disabled. Please sign in again on other devices.');
+    } catch (err: unknown) {
+      setMfaError(translateApiError(err, t));
+    } finally {
+      setMfaBusy(false);
     }
   }
 
@@ -166,6 +258,121 @@ export function ProfilePage() {
               </button>
             </div>
           </form>
+        </div>
+      </section>
+
+      <section className="page-section">
+        <div className="page-card page-card-narrow">
+          <h2 className="checkout-section-title">Multi-factor authentication (MFA)</h2>
+          <p className="page-subtitle">
+            Add an extra security layer with a 6-digit code from an authenticator app.
+          </p>
+          {mfaError && <div className="form-error">{mfaError}</div>}
+          {mfaSuccess && <div className="form-success">{mfaSuccess}</div>}
+          {mfaLoading ? (
+            <p className="form-hint">Loading MFA status...</p>
+          ) : (
+            <>
+              <p className="form-hint">Current status: {mfaEnabled ? 'Enabled' : 'Disabled'}</p>
+              {!mfaEnabled && !mfaSecret && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void handleMfaSetup()}
+                  disabled={mfaBusy}
+                >
+                  Start MFA setup
+                </button>
+              )}
+              {!mfaEnabled && mfaSecret && (
+                <div className="profile-delete-block">
+                  <p className="form-hint">
+                    Secret key (save this in your authenticator app): <code>{mfaSecret}</code>
+                  </p>
+                  {mfaOtpAuthUrl && (
+                    <p className="form-hint">
+                      If your app supports links, use: <code>{mfaOtpAuthUrl}</code>
+                    </p>
+                  )}
+                  <label className="form-label">
+                    Verification code
+                    <input
+                      className="form-input"
+                      type="text"
+                      value={mfaCode}
+                      onChange={(e) =>
+                        setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                      }
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      autoComplete="one-time-code"
+                      placeholder="123456"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => void handleEnableMfa()}
+                    disabled={mfaBusy || mfaCode.length !== 6}
+                  >
+                    Confirm and enable MFA
+                  </button>
+                </div>
+              )}
+              {mfaEnabled && (
+                <div className="profile-delete-block">
+                  {mfaBackupCodes.length > 0 && (
+                    <>
+                      <p className="form-hint">
+                        Backup codes (save them now; each code can be used once):
+                      </p>
+                      <ul className="form-hint">
+                        {mfaBackupCodes.map((backupCode) => (
+                          <li key={backupCode}>
+                            <code>{backupCode}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  <label className="form-label">
+                    Current password
+                    <input
+                      className="form-input"
+                      type="password"
+                      value={mfaDisablePassword}
+                      onChange={(e) => setMfaDisablePassword(e.target.value)}
+                      autoComplete="current-password"
+                      placeholder="Your current password"
+                    />
+                  </label>
+                  <label className="form-label">
+                    Current authentication code
+                    <input
+                      className="form-input"
+                      type="text"
+                      value={mfaCode}
+                      onChange={(e) =>
+                        setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                      }
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      autoComplete="one-time-code"
+                      placeholder="123456"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="secondary-button profile-delete-btn"
+                    onClick={() => void handleDisableMfa()}
+                    disabled={mfaBusy || mfaCode.length !== 6 || mfaDisablePassword.length < 6}
+                  >
+                    Disable MFA
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </section>
 

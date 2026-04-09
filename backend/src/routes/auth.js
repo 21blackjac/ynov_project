@@ -17,6 +17,7 @@ const {
   COOKIE_NAME,
   REFRESH_MAX_AGE_MS,
 } = require('../utils/refreshTokens');
+const { generateSecret, verifyTotp, buildOtpAuthUrl } = require('../utils/totp');
 
 const router = express.Router();
 
@@ -64,8 +65,18 @@ async function insertUserRow(row) {
   }
 }
 
+function isMissingMfaColumn(err) {
+  const msg = `${err.message || ''} ${err.sqlMessage || ''}`;
+  return (
+    err.errno === 1054 ||
+    /Unknown column ['"]?mfa_(enabled|secret|temp_secret|backup_codes)/i.test(msg) ||
+    /ER_BAD_FIELD_ERROR/i.test(String(err.code || ''))
+  );
+}
+
 /** Short-lived access JWT (Bearer). Refresh uses httpOnly cookie + DB. */
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
+const MFA_LOGIN_EXPIRES_IN = '5m';
 
 async function issueAuthSession(res, user) {
   const accessToken = jwt.sign(
@@ -91,6 +102,71 @@ async function issueAuthSession(res, user) {
 
 async function revokeAllRefreshTokensForUser(userId) {
   await db('refresh_tokens').where({ user_id: userId }).del();
+}
+
+function issueMfaLoginToken(user) {
+  return jwt.sign(
+    {
+      type: 'mfa_login',
+      id: user.id,
+      email: user.email,
+      is_admin: !!user.is_admin,
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: MFA_LOGIN_EXPIRES_IN }
+  );
+}
+
+function parseMfaToken(token) {
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    if (!payload || payload.type !== 'mfa_login' || !payload.id) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeBackupCode(code) {
+  return String(code || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+function hashBackupCode(code) {
+  return crypto.createHash('sha256').update(normalizeBackupCode(code)).digest('hex');
+}
+
+function generateBackupCodes(count = 8) {
+  const codes = [];
+  for (let i = 0; i < count; i += 1) {
+    const raw = crypto.randomBytes(4).toString('hex').toUpperCase();
+    codes.push(`${raw.slice(0, 4)}-${raw.slice(4, 8)}`);
+  }
+  return codes;
+}
+
+function parseBackupCodeHashes(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((v) => typeof v === 'string');
+  } catch {
+    return [];
+  }
+}
+
+async function tryConsumeBackupCode(userId, providedCode, storedHashesJson) {
+  const hashes = parseBackupCodeHashes(storedHashesJson);
+  if (!hashes.length) return false;
+  const providedHash = hashBackupCode(providedCode);
+  const next = hashes.filter((h) => h !== providedHash);
+  if (next.length === hashes.length) return false;
+  await db('users').where({ id: userId }).update({ mfa_backup_codes: JSON.stringify(next) });
+  return true;
 }
 
 const loginLimiter = rateLimit({
@@ -256,6 +332,13 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       return res.status(403).json({ message: 'Invalid credentials' });
     }
 
+    if (user.mfa_enabled && user.mfa_secret) {
+      return res.status(200).json({
+        mfaRequired: true,
+        mfaToken: issueMfaLoginToken(user),
+      });
+    }
+
     const accessToken = await issueAuthSession(res, {
       id: user.id,
       email: user.email,
@@ -273,6 +356,54 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     });
   } catch (err) {
     next(err);
+  }
+});
+
+router.post('/login/mfa', loginLimiter, async (req, res, next) => {
+  try {
+    const { mfaToken, code } = req.body || {};
+    if (typeof mfaToken !== 'string' || typeof code !== 'string') {
+      return res.status(400).json({ message: 'Invalid MFA request' });
+    }
+
+    const payload = parseMfaToken(mfaToken);
+    if (!payload || payload.is_admin) {
+      return res.status(401).json({ message: 'Invalid or expired MFA session' });
+    }
+
+    const user = await db('users')
+      .where({ id: payload.id })
+      .select('id', 'email', 'name', 'is_admin', 'mfa_enabled', 'mfa_secret', 'mfa_backup_codes')
+      .first();
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid or expired MFA session' });
+    }
+    if (!user.mfa_enabled || !user.mfa_secret) {
+      return res.status(400).json({ message: 'MFA is not enabled for this account' });
+    }
+    if (!verifyTotp(user.mfa_secret, code)) {
+      const consumed = await tryConsumeBackupCode(user.id, code, user.mfa_backup_codes);
+      if (!consumed) {
+        return res.status(401).json({ message: 'Invalid authentication or backup code' });
+      }
+    }
+
+    const accessToken = await issueAuthSession(res, {
+      id: user.id,
+      email: user.email,
+      is_admin: false,
+    });
+    return res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        is_admin: false,
+      },
+      accessToken,
+    });
+  } catch (err) {
+    return next(err);
   }
 });
 
@@ -448,6 +579,13 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
       return res.status(403).json({ message: 'Admin access only' });
     }
 
+    if (user.mfa_enabled && user.mfa_secret) {
+      return res.status(200).json({
+        mfaRequired: true,
+        mfaToken: issueMfaLoginToken(user),
+      });
+    }
+
     const accessToken = await issueAuthSession(res, {
       id: user.id,
       email: user.email,
@@ -468,6 +606,54 @@ router.post('/admin-login', adminLoginLimiter, async (req, res, next) => {
   }
 });
 
+router.post('/admin-login/mfa', adminLoginLimiter, async (req, res, next) => {
+  try {
+    const { mfaToken, code } = req.body || {};
+    if (typeof mfaToken !== 'string' || typeof code !== 'string') {
+      return res.status(400).json({ message: 'Invalid MFA request' });
+    }
+
+    const payload = parseMfaToken(mfaToken);
+    if (!payload || !payload.is_admin) {
+      return res.status(401).json({ message: 'Invalid or expired MFA session' });
+    }
+
+    const user = await db('users')
+      .where({ id: payload.id })
+      .select('id', 'email', 'name', 'is_admin', 'mfa_enabled', 'mfa_secret', 'mfa_backup_codes')
+      .first();
+    if (!user || !user.is_admin) {
+      return res.status(401).json({ message: 'Invalid or expired MFA session' });
+    }
+    if (!user.mfa_enabled || !user.mfa_secret) {
+      return res.status(400).json({ message: 'MFA is not enabled for this account' });
+    }
+    if (!verifyTotp(user.mfa_secret, code)) {
+      const consumed = await tryConsumeBackupCode(user.id, code, user.mfa_backup_codes);
+      if (!consumed) {
+        return res.status(401).json({ message: 'Invalid authentication or backup code' });
+      }
+    }
+
+    const accessToken = await issueAuthSession(res, {
+      id: user.id,
+      email: user.email,
+      is_admin: true,
+    });
+    return res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        is_admin: true,
+      },
+      accessToken,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const user = await fetchUserProfileRow(req.user.id);
@@ -479,6 +665,122 @@ router.get('/me', requireAuth, async (req, res, next) => {
     res.json({ user });
   } catch (err) {
     next(err);
+  }
+});
+
+router.get('/mfa/status', requireAuth, async (req, res, next) => {
+  try {
+    const user = await db('users')
+      .where({ id: req.user.id })
+      .select('mfa_enabled')
+      .first();
+    return res.json({ enabled: !!user?.mfa_enabled });
+  } catch (err) {
+    if (isMissingMfaColumn(err)) {
+      return res.json({ enabled: false });
+    }
+    return next(err);
+  }
+});
+
+router.post('/mfa/setup', requireAuth, async (req, res, next) => {
+  try {
+    const user = await db('users').where({ id: req.user.id }).select('id', 'email').first();
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    const secret = generateSecret();
+    await db('users').where({ id: req.user.id }).update({
+      mfa_temp_secret: secret,
+    });
+    return res.json({
+      secret,
+      otpAuthUrl: buildOtpAuthUrl({
+        secretBase32: secret,
+        accountName: user.email,
+        issuer: process.env.MFA_ISSUER || 'Ynov Shop',
+      }),
+    });
+  } catch (err) {
+    if (isMissingMfaColumn(err)) {
+      return res.status(400).json({ message: 'MFA is not available yet on this server' });
+    }
+    return next(err);
+  }
+});
+
+router.post('/mfa/enable', requireAuth, async (req, res, next) => {
+  try {
+    const { code } = req.body || {};
+    if (typeof code !== 'string') {
+      return res.status(400).json({ message: 'Authentication code is required' });
+    }
+    const user = await db('users')
+      .where({ id: req.user.id })
+      .select('id', 'mfa_temp_secret')
+      .first();
+    if (!user || !user.mfa_temp_secret) {
+      return res.status(400).json({ message: 'MFA setup has not been started' });
+    }
+    if (!verifyTotp(user.mfa_temp_secret, code)) {
+      return res.status(401).json({ message: 'Invalid authentication code' });
+    }
+    const backupCodes = generateBackupCodes();
+    const backupCodeHashes = backupCodes.map((c) => hashBackupCode(c));
+    await db('users').where({ id: req.user.id }).update({
+      mfa_enabled: 1,
+      mfa_secret: user.mfa_temp_secret,
+      mfa_temp_secret: null,
+      mfa_backup_codes: JSON.stringify(backupCodeHashes),
+    });
+    await revokeAllRefreshTokensForUser(req.user.id);
+    clearRefreshCookie(res);
+    return res.json({ enabled: true, backupCodes });
+  } catch (err) {
+    if (isMissingMfaColumn(err)) {
+      return res.status(400).json({ message: 'MFA is not available yet on this server' });
+    }
+    return next(err);
+  }
+});
+
+router.post('/mfa/disable', requireAuth, async (req, res, next) => {
+  try {
+    const { code, currentPassword } = req.body || {};
+    if (typeof code !== 'string') {
+      return res.status(400).json({ message: 'Authentication code is required' });
+    }
+    if (!validatePassword(currentPassword)) {
+      return res.status(400).json({ message: 'Current password is required to disable MFA' });
+    }
+    const user = await db('users')
+      .where({ id: req.user.id })
+      .select('id', 'mfa_enabled', 'mfa_secret', 'password_hash')
+      .first();
+    if (!user?.mfa_enabled || !user?.mfa_secret) {
+      return res.status(400).json({ message: 'MFA is not enabled for this account' });
+    }
+    const ok = await verifyPassword(currentPassword, user.password_hash);
+    if (!ok) {
+      return res.status(401).json({ message: 'Current password is incorrect' });
+    }
+    if (!verifyTotp(user.mfa_secret, code)) {
+      return res.status(401).json({ message: 'Invalid authentication code' });
+    }
+    await db('users').where({ id: req.user.id }).update({
+      mfa_enabled: 0,
+      mfa_secret: null,
+      mfa_temp_secret: null,
+      mfa_backup_codes: null,
+    });
+    await revokeAllRefreshTokensForUser(req.user.id);
+    clearRefreshCookie(res);
+    return res.json({ enabled: false });
+  } catch (err) {
+    if (isMissingMfaColumn(err)) {
+      return res.status(400).json({ message: 'MFA is not available yet on this server' });
+    }
+    return next(err);
   }
 });
 

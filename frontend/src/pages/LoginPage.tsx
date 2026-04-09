@@ -10,11 +10,13 @@ import { translateApiError } from '../utils/translateApiError';
 import { API_BASE_URL } from '../api/client';
 
 export function LoginPage() {
-  const { login, error, setSessionFromToken } = useAuth();
+  const { login, verifyLoginMfa, error, setSessionFromToken } = useAuth();
   const { getToken, isSignedIn } = useClerkAuth();
   // const { signIn, isLoaded } = useSignIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [clerkSyncError, setClerkSyncError] = useState<string | null>(null);
@@ -113,7 +115,17 @@ export function LoginPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await login(email, password);
+      if (mfaToken) {
+        await verifyLoginMfa(mfaToken, mfaCode);
+        navigate(from, { replace: true });
+        return;
+      }
+      const challenge = await login(email, password);
+      if (challenge?.mfaRequired) {
+        setMfaToken(challenge.mfaToken);
+        setMfaCode('');
+        return;
+      }
       navigate(from, { replace: true });
     } catch {
       // error already set in context
@@ -170,6 +182,7 @@ export function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              disabled={!!mfaToken}
               autoComplete="email"
             />
           </label>
@@ -182,9 +195,26 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
+              disabled={!!mfaToken}
               autoComplete="current-password"
             />
           </label>
+          {mfaToken && (
+            <label className="form-label">
+              Authentication code
+              <input
+                type="text"
+                className="form-input"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                inputMode="numeric"
+                pattern="\d{6}"
+                required
+                autoComplete="one-time-code"
+                placeholder="123456"
+              />
+            </label>
+          )}
           {error && (
             <div className="form-error">
               {translateApiError({ message: error }, t)}
@@ -195,8 +225,21 @@ export function LoginPage() {
             className="primary-button"
             disabled={submitting}
           >
-            {submitting ? t('auth.signingIn') : t('auth.signInSubmit')}
+            {submitting ? t('auth.signingIn') : mfaToken ? 'Verify code' : t('auth.signInSubmit')}
           </button>
+          {mfaToken && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setMfaToken(null);
+                setMfaCode('');
+              }}
+              disabled={submitting}
+            >
+              Use another account
+            </button>
+          )}
         </form>
         <p className="auth-footer">
           <span>

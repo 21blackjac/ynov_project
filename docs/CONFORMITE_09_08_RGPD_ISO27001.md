@@ -18,7 +18,7 @@ Ce document décrit **l’alignement technique et documentaire** du projet avec�
 | Information | Pages **Politique de confidentialité** (`/privacy`) et **Mentions légales** (`/legal`). |
 | Droits des personnes | Export JSON (accès / portabilité) ; suppression de compte avec anonymisation des commandes (effacement). |
 | Minimisation | Champs de formulaire limités ; pas de stockage des numéros de carte (Stripe). |
-| sécurité | HTTPS, en-têtes (Helmet), CORS, limitation de débit, hachage des mots de passe, JWT à durée limitée, journalisation d’erreurs côté serveur. |
+| sécurité | HTTPS, en-têtes (Helmet), CORS, limitation de débit, hachage des mots de passe, JWT à durée limitée, MFA TOTP optionnelle, journalisation d’erreurs côté serveur. |
 | Sous-traitance | Documentation des prestataires (hébergement, base de données, SMTP, Clerk, Stripe) dans la politique. |
 
 ---
@@ -37,7 +37,7 @@ La certification ISO 27001 est **organisationnelle** et **non** automatique via 
 
 ## 4. Déploiement
 
-1. Exécuter les migrations (y compris `privacy_consent_at` sur `users`).
+1. Exécuter les migrations (y compris `privacy_consent_at`, `mfa_enabled`, `mfa_secret`, `mfa_temp_secret` sur `users`).
 2. Compléter les **mentions légales** (raison sociale, siège, hébergeur, contact).
 3. Configurer `CORS_ORIGIN`, `JWT_SECRET`, HTTPS, sauvegardes et procédures d’incident en production.
 4. Signer les **DPA** avec les sous-traitants (Stripe, Clerk, hébergeur, etc.).

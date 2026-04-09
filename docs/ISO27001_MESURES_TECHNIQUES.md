@@ -15,10 +15,12 @@ La norme **ISO/IEC 27001** impose un **SMSI** (politiques, organisation, audits)
 - Routes admin protégées (`requireAdmin`, JWT).
 - `is_admin` côté serveur.
 - Expiration JWT (`JWT_EXPIRES_IN`).
+- MFA optionnelle TOTP (2e facteur) pour login utilisateur/admin.
 
 ## A.10 — Cryptographie
 
 - Mots de passe : hachage (bcrypt).
+- OTP temporel (TOTP, HMAC-SHA1) pour MFA.
 - HTTPS en production (TLS — Nginx / Certbot dans le dépôt).
 - Chiffrement optionnel en base (voir `docs/ENCRYPTION.md` si activé).
 

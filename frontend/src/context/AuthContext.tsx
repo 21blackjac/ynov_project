@@ -9,11 +9,18 @@ import {
   fetchMe,
   login as apiLogin,
   adminLogin as apiAdminLogin,
+  verifyLoginMfa as apiVerifyLoginMfa,
+  verifyAdminLoginMfa as apiVerifyAdminLoginMfa,
   register as apiRegister,
   updateProfile as apiUpdateProfile,
   deleteMyAccount as apiDeleteMyAccount,
 } from '../api/auth';
-import type { User, UpdateProfilePayload } from '../api/auth';
+import type {
+  User,
+  UpdateProfilePayload,
+  MfaChallengeResponse,
+  LoginResponse,
+} from '../api/auth';
 import {
   setAuthToken,
   refreshAccessToken,
@@ -24,8 +31,10 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   error: string | null;
-  login: (email: string, password: string) => Promise<void>;
-  adminLogin: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<MfaChallengeResponse | null>;
+  adminLogin: (email: string, password: string) => Promise<MfaChallengeResponse | null>;
+  verifyLoginMfa: (mfaToken: string, code: string) => Promise<void>;
+  verifyAdminLoginMfa: (mfaToken: string, code: string) => Promise<void>;
   register: (
     name: string,
     email: string,
@@ -40,6 +49,10 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function isMfaChallenge(res: LoginResponse): res is MfaChallengeResponse {
+  return 'mfaRequired' in res && res.mfaRequired;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -77,8 +90,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const res = await apiLogin(email, password);
+      if (isMfaChallenge(res)) {
+        return res;
+      }
       setAuthToken(res.accessToken);
       setUser(res.user);
+      return null;
     } catch (err: unknown) {
       void logoutApi();
       setUser(null);
@@ -107,6 +124,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const res = await apiAdminLogin(email, password);
+      if (isMfaChallenge(res)) {
+        return res;
+      }
+      setAuthToken(res.accessToken);
+      setUser(res.user);
+      return null;
+    } catch (err: unknown) {
+      void logoutApi();
+      setUser(null);
+      setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Admin login failed');
+      throw err;
+    }
+  }
+
+  async function handleVerifyLoginMfa(mfaToken: string, code: string) {
+    setError(null);
+    try {
+      const res = await apiVerifyLoginMfa(mfaToken, code);
+      setAuthToken(res.accessToken);
+      setUser(res.user);
+    } catch (err: unknown) {
+      void logoutApi();
+      setUser(null);
+      setError(err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Login failed');
+      throw err;
+    }
+  }
+
+  async function handleVerifyAdminLoginMfa(mfaToken: string, code: string) {
+    setError(null);
+    try {
+      const res = await apiVerifyAdminLoginMfa(mfaToken, code);
       setAuthToken(res.accessToken);
       setUser(res.user);
     } catch (err: unknown) {
@@ -156,6 +205,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     error,
     login: handleLogin,
     adminLogin: handleAdminLogin,
+    verifyLoginMfa: handleVerifyLoginMfa,
+    verifyAdminLoginMfa: handleVerifyAdminLoginMfa,
     register: handleRegister,
     logout,
     updateProfile: handleUpdateProfile,

@@ -14,7 +14,7 @@ This document assesses the **ynov_project** web application against the [OWASP T
 | A04 | Insecure Design | **Partial** | Good validation; a few design gaps (see below) |
 | A05 | Security Misconfiguration | **Partial** | Helmet/CSP/HSTS, **hpp**; CORS and env need care in prod |
 | A06 | Vulnerable and Outdated Components | **Check** | Run `npm audit` regularly |
-| A07 | Identification and Authentication Failures | **OK** | Rate limiting, Argon2/bcrypt, secure reset flow |
+| A07 | Identification and Authentication Failures | **OK** | Rate limiting, Argon2/bcrypt, optional MFA TOTP, secure reset flow |
 | A08 | Software and Data Integrity Failures | **OK** | JWT verification; no unsigned deserialization |
 | A09 | Security Logging and Monitoring Failures | **Gaps** | No structured audit log; minimal monitoring |
 | A10 | Server-Side Request Forgery (SSRF) | **N/A** | No server-side fetch of user-controlled URLs |
@@ -131,6 +131,8 @@ This document assesses the **ynov_project** web application against the [OWASP T
 
 - **Login:** Rate-limited (10 attempts per 15 min); generic error message (“Invalid credentials”); Argon2/bcrypt for verification.
 - **Admin login:** Stricter limit (5 per 15 min); non-admins rejected with 403; same secure password check.
+- **MFA (TOTP):** Optional second factor for user/admin login; when enabled, `/auth/login` and `/auth/admin-login` return an MFA challenge, then `/auth/login/mfa` or `/auth/admin-login/mfa` validates a 6-digit code before issuing session tokens.
+- **MFA lifecycle:** Authenticated user can setup/enable/disable from profile via `/auth/mfa/setup`, `/auth/mfa/enable`, `/auth/mfa/disable`; status exposed by `/auth/mfa/status`.
 - **Registration:** Email/password/name validated; password length 6–72 (bcrypt/Argon2 limit); Argon2id hashing for new users; duplicate email returns 409.
 - **Password reset:** Cryptographically random token; hashed before storage; single use and expiry; generic message to avoid user enumeration.
 - **JWT:** Verified on every protected route; invalid/expired tokens get 401. No password in JWT payload.

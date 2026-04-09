@@ -28,7 +28,7 @@ Full-stack web application for **selling web development packs** (sites vitrines
 | **Frontend** | React 19, TypeScript, Vite 7, React Router 7, Recharts |
 | **Backend**  | Node.js, Express, Knex.js |
 | **Database** | MySQL (via `mysql2`) |
-| **Auth**     | JWT (login/register), optional Clerk (OAuth), admin login, password reset (nodemailer) |
+| **Auth**     | JWT + refresh cookie, optional TOTP MFA, optional Clerk (OAuth), admin login, password reset (nodemailer) |
 
 ---
 
@@ -72,8 +72,9 @@ ynov_project/
 - **Checkout** — Order submission with customer details; creates order and order items, updates product stock.
 - **Services** — Static/services page.
 - **Contact** — Contact form; submissions are stored in `contacts` and an email is sent to you when SMTP is configured (`CONTACT_NOTIFY_EMAIL` or same inbox as `SMTP_USER` / `MAIL_FROM`).
-- **Auth** — Register, login (JWT), forgot password, reset password; optional Clerk OAuth (Google, etc.) if configured.
-- **Profile** — Authenticated user profile (when logged in).
+- **Auth** — Register, login (JWT + refresh), forgot password, reset password; optional Clerk OAuth (Google, etc.) if configured.
+- **MFA (TOTP)** — Optional 2-step login with authenticator app code (user + admin flows), with setup/enable/disable from profile.
+- **Profile** — Authenticated user profile (when logged in), including MFA management.
 
 ### Admin (protected, `is_admin` required)
 
@@ -143,6 +144,7 @@ ynov_project/
 | `MYSQL_DATABASE`   | Database name                  | `ecommerce`                |
 | `JWT_SECRET`       | Secret for signing JWT tokens | (long random string)       |
 | `JWT_EXPIRES_IN`   | Optional; JWT lifetime (`jsonwebtoken` `expiresIn`, e.g. `12h`, `24h`, `7d`) | `24h` (default if unset) |
+| `MFA_ISSUER`       | Optional; issuer label shown in authenticator app | `Ynov Shop` |
 | `CORS_ORIGIN`      | Allowed frontend origin(s)     | `http://localhost:5173`    |
 | `CLERK_SECRET_KEY` | Optional; for Clerk OAuth      | `sk_test_...`              |
 | SMTP (optional)    | Password reset, order confirmation, contact notifications | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `CONTACT_NOTIFY_EMAIL` (optional), etc. |
@@ -184,7 +186,7 @@ Open the frontend URL in the browser; use the store, cart, checkout, and (after 
 
 ## Database migrations & seeds
 
-- **Migrations** (Knex): create/update tables (`users`, `products`, `orders`, `order_items`, `contacts`, password reset, Clerk id, etc.).
+- **Migrations** (Knex): create/update tables (`users`, `products`, `orders`, `order_items`, `contacts`, password reset, Clerk id, MFA columns, etc.).
 
   ```bash
   cd backend
@@ -210,7 +212,14 @@ Base URL: `http://localhost:4000/api` (or your `VITE_API_BASE_URL`).
 |--------|---------------------|------------|--------------------------------|
 | GET    | `/status`           | —          | API + DB status                |
 | POST   | `/auth/register`    | —          | Register                       |
-| POST   | `/auth/login`       | —          | Login (returns JWT)            |
+| POST   | `/auth/login`       | —          | Login (JWT) or MFA challenge (`mfaRequired`, `mfaToken`) |
+| POST   | `/auth/login/mfa`   | —          | Validate user TOTP code and complete login |
+| POST   | `/auth/admin-login` | —          | Admin login (JWT) or MFA challenge |
+| POST   | `/auth/admin-login/mfa` | —      | Validate admin TOTP code and complete login |
+| GET    | `/auth/mfa/status`  | user       | Get MFA enabled/disabled status |
+| POST   | `/auth/mfa/setup`   | user       | Generate temporary TOTP secret + otpauth URL |
+| POST   | `/auth/mfa/enable`  | user       | Enable MFA by validating first code |
+| POST   | `/auth/mfa/disable` | user       | Disable MFA by validating current code |
 | POST   | `/auth/forgot-password` | —      | Request reset email            |
 | POST   | `/auth/reset-password`  | —      | Reset password with token     |
 | POST   | `/auth/clerk-login` | —          | Clerk OAuth callback (body: token) |
@@ -259,9 +268,10 @@ The project includes technical and documentation measures aligned with **Morocco
 - **Privacy policy** (`/privacy`) and **legal notice** (`/legal`, linked in the footer) — update company details before production.
 - **Consent** for registration, checkout, and contact; optional `privacy_consent_at` on users (migration).
 - **Data subject rights**: JSON export (`GET /api/auth/me/data-export`) and account deletion with anonymization (`POST /api/auth/me/delete-account`) for non-admin users.
+- **Strong authentication**: optional TOTP MFA for user and admin login (`/auth/login` and `/auth/admin-login` challenge flow).
 - **Docs**: `docs/CONFORMITE_09_08_RGPD_ISO27001.md`, `docs/REGISTRE_TRAITEMENTS.md`, `docs/ISO27001_MESURES_TECHNIQUES.md`.
 
-Run **`npx knex migrate:latest`** in `backend/` after pulling to apply `privacy_consent_at`.
+Run **`npx knex migrate:latest`** in `backend/` after pulling to apply new columns (`privacy_consent_at`, `mfa_enabled`, `mfa_secret`, `mfa_temp_secret`).
 
 ---
 
@@ -271,7 +281,7 @@ Run **`npx knex migrate:latest`** in `backend/` after pulling to apply `privacy_
    Register via `/register`, then in the database set `is_admin = 1` for that user (or use an existing admin user).
 
 2. **Log in**  
-   Use normal login or admin login; the app checks `user.is_admin` and shows the admin links (Dashboard, Admin produits, Commandes, Utilisateurs).
+   Use normal login or admin login; if MFA is enabled on the account, a second TOTP code step is required before session issuance. The app checks `user.is_admin` and shows the admin links (Dashboard, Admin produits, Commandes, Utilisateurs).
 
 3. **Dashboard**  
    Visit `/admin/dashboard` to see stats, revenue chart, orders-by-status chart, and recent orders. Data is loaded from `GET /api/admin/stats` and from the orders list API.

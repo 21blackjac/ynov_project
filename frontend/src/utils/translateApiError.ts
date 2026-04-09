@@ -62,6 +62,15 @@ const EXACT: Partial<Record<string, MessageKey>> = {
   'Clerk token does not contain an email': 'errors.auth.clerkNoEmailInToken',
   'Account already linked to another identity provider':
     'errors.auth.clerkAccountLinkedElsewhere',
+  'Invalid MFA request': 'errors.auth.mfaInvalidRequest',
+  'Invalid or expired MFA session': 'errors.auth.mfaInvalidSession',
+  'MFA is not enabled for this account': 'errors.auth.mfaNotEnabled',
+  'Invalid authentication code': 'errors.auth.mfaInvalidCode',
+  'Invalid authentication or backup code': 'errors.auth.mfaInvalidOrBackupCode',
+  'Authentication code is required': 'errors.auth.mfaCodeRequired',
+  'MFA setup has not been started': 'errors.auth.mfaSetupNotStarted',
+  'MFA is not available yet on this server': 'errors.auth.mfaNotAvailable',
+  'Current password is required to disable MFA': 'errors.auth.mfaDisablePasswordRequired',
 };
 
 /**

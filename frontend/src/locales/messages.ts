@@ -241,6 +241,15 @@ export const en = {
   'errors.auth.clerkNoEmailInToken': 'Your Clerk account has no email on file.',
   'errors.auth.clerkAccountLinkedElsewhere':
     'This email is already linked to another sign-in method.',
+  'errors.auth.mfaInvalidRequest': 'Invalid MFA request',
+  'errors.auth.mfaInvalidSession': 'Invalid or expired MFA session',
+  'errors.auth.mfaNotEnabled': 'MFA is not enabled for this account',
+  'errors.auth.mfaInvalidCode': 'Invalid authentication code',
+  'errors.auth.mfaInvalidOrBackupCode': 'Invalid authentication or backup code',
+  'errors.auth.mfaCodeRequired': 'Authentication code is required',
+  'errors.auth.mfaSetupNotStarted': 'MFA setup has not been started',
+  'errors.auth.mfaNotAvailable': 'MFA is not available yet on this server',
+  'errors.auth.mfaDisablePasswordRequired': 'Current password is required to disable MFA',
 } as const;
 
 export const fr: Record<MessageKey, string> = {
@@ -490,4 +499,14 @@ export const fr: Record<MessageKey, string> = {
   'errors.auth.clerkNoEmailInToken': 'Votre compte Clerk n’a pas d’e-mail associé.',
   'errors.auth.clerkAccountLinkedElsewhere':
     'Cet e-mail est déjà lié à une autre méthode de connexion.',
+  'errors.auth.mfaInvalidRequest': 'Requête MFA invalide',
+  'errors.auth.mfaInvalidSession': 'Session MFA invalide ou expirée',
+  'errors.auth.mfaNotEnabled': 'La MFA n’est pas activée pour ce compte',
+  'errors.auth.mfaInvalidCode': 'Code d’authentification invalide',
+  'errors.auth.mfaInvalidOrBackupCode': 'Code d’authentification ou de secours invalide',
+  'errors.auth.mfaCodeRequired': 'Le code d’authentification est requis',
+  'errors.auth.mfaSetupNotStarted': 'La configuration MFA n’a pas été démarrée',
+  'errors.auth.mfaNotAvailable': 'La MFA n’est pas encore disponible sur ce serveur',
+  'errors.auth.mfaDisablePasswordRequired':
+    'Le mot de passe actuel est requis pour désactiver la MFA',
 };

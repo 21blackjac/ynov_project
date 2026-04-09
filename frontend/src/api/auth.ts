@@ -19,6 +19,13 @@ export interface AuthResponse {
   accessToken: string;
 }
 
+export interface MfaChallengeResponse {
+  mfaRequired: true;
+  mfaToken: string;
+}
+
+export type LoginResponse = AuthResponse | MfaChallengeResponse;
+
 export interface RegisterResponse {
   user: User;
 }
@@ -34,11 +41,19 @@ export interface UpdateProfilePayload {
 }
 
 export function login(email: string, password: string) {
-  return apiClient.post<AuthResponse>('/auth/login', { email, password });
+  return apiClient.post<LoginResponse>('/auth/login', { email, password });
 }
 
 export function adminLogin(email: string, password: string) {
-  return apiClient.post<AuthResponse>('/auth/admin-login', { email, password });
+  return apiClient.post<LoginResponse>('/auth/admin-login', { email, password });
+}
+
+export function verifyLoginMfa(mfaToken: string, code: string) {
+  return apiClient.post<AuthResponse>('/auth/login/mfa', { mfaToken, code });
+}
+
+export function verifyAdminLoginMfa(mfaToken: string, code: string) {
+  return apiClient.post<AuthResponse>('/auth/admin-login/mfa', { mfaToken, code });
 }
 
 export function register(
@@ -125,5 +140,34 @@ export function deleteMyAccount(confirmEmail: string) {
   return apiClient.post<{ message: string }>('/auth/me/delete-account', {
     confirmEmail,
   });
+}
+
+export interface MfaStatusResponse {
+  enabled: boolean;
+}
+
+export interface MfaSetupResponse {
+  secret: string;
+  otpAuthUrl: string;
+}
+
+export function getMfaStatus() {
+  return apiClient.get<MfaStatusResponse>('/auth/mfa/status');
+}
+
+export function setupMfa() {
+  return apiClient.post<MfaSetupResponse>('/auth/mfa/setup', {});
+}
+
+export interface MfaEnableResponse extends MfaStatusResponse {
+  backupCodes: string[];
+}
+
+export function enableMfa(code: string) {
+  return apiClient.post<MfaEnableResponse>('/auth/mfa/enable', { code });
+}
+
+export function disableMfa(code: string, currentPassword: string) {
+  return apiClient.post<MfaStatusResponse>('/auth/mfa/disable', { code, currentPassword });
 }
 

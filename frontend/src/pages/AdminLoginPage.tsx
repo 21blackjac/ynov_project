@@ -5,9 +5,11 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 
 export function AdminLoginPage() {
-  const { adminLogin, error, user, loading, logout } = useAuth();
+  const { adminLogin, verifyAdminLoginMfa, error, user, loading, logout } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -30,7 +32,16 @@ export function AdminLoginPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await adminLogin(email, password);
+      if (mfaToken) {
+        await verifyAdminLoginMfa(mfaToken, mfaCode);
+      } else {
+        const challenge = await adminLogin(email, password);
+        if (challenge?.mfaRequired) {
+          setMfaToken(challenge.mfaToken);
+          setMfaCode('');
+          return;
+        }
+      }
       navigate('/admin/dashboard', { replace: true });
     } catch {
       // error already set in context
@@ -58,6 +69,7 @@ export function AdminLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              disabled={!!mfaToken}
               autoComplete="email"
             />
           </label>
@@ -70,17 +82,47 @@ export function AdminLoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
+              disabled={!!mfaToken}
               autoComplete="current-password"
             />
           </label>
+          {mfaToken && (
+            <label className="form-label">
+              Authentication code
+              <input
+                type="text"
+                className="form-input"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                inputMode="numeric"
+                pattern="\d{6}"
+                required
+                autoComplete="one-time-code"
+                placeholder="123456"
+              />
+            </label>
+          )}
           {error && <div className="form-error">{error}</div>}
           <button
             type="submit"
             className="primary-button"
             disabled={submitting}
           >
-            {submitting ? 'Signing in...' : 'Admin sign in'}
+            {submitting ? 'Signing in...' : mfaToken ? 'Verify code' : 'Admin sign in'}
           </button>
+          {mfaToken && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setMfaToken(null);
+                setMfaCode('');
+              }}
+              disabled={submitting}
+            >
+              Use another account
+            </button>
+          )}
         </form>
         <p className="auth-footer">
           Customer? <Link to="/login">Sign in to the store</Link>
