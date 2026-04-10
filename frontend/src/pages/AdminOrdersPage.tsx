@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { listOrders, getOrder } from '../api/orders';
+import { useI18n } from '../context/I18nContext';
+import { translateApiError } from '../utils/translateApiError';
+import { formatOrderStatusLabel } from '../utils/adminOrderStatus';
 
 export function AdminOrdersPage() {
+  const { t, locale } = useI18n();
+  const dateLocale = locale === 'fr' ? 'fr-FR' : 'en-GB';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [orders, setOrders] = useState<Awaited<ReturnType<typeof listOrders>>['items']>(
@@ -18,8 +23,8 @@ export function AdminOrdersPage() {
       try {
         const res = await listOrders(1, 20);
         setOrders(res.items);
-      } catch (err: any) {
-        setError(err?.message || 'Impossible de charger les commandes');
+      } catch (err: unknown) {
+        setError(translateApiError(err, t) || t('admin.orders.loadFailed'));
       } finally {
         setLoading(false);
       }
@@ -33,17 +38,15 @@ export function AdminOrdersPage() {
     try {
       const detail = await getOrder(id);
       setOrderDetail(detail);
-    } catch (err: any) {
-      setError(err?.message || 'Impossible de charger le détail de la commande');
+    } catch (err: unknown) {
+      setError(translateApiError(err, t) || t('admin.orders.detailLoadFailed'));
     }
   }
 
   return (
     <div className="store-layout">
-      <h1 className="page-title">Commandes</h1>
-      <p className="page-subtitle">
-        Vue d’ensemble des commandes passées sur la boutique.
-      </p>
+      <h1 className="page-title">{t('admin.orders.title')}</h1>
+      <p className="page-subtitle">{t('admin.orders.subtitle')}</p>
 
       {loading && (
         <div className="centered">
@@ -56,19 +59,19 @@ export function AdminOrdersPage() {
       {!loading && !error && (
         <div className="admin-layout">
           <div className="admin-panel">
-            <h2 className="section-title">Liste des commandes</h2>
+            <h2 className="section-title">{t('admin.orders.listTitle')}</h2>
             {orders.length === 0 ? (
-              <div className="empty-state">Aucune commande pour le moment.</div>
+              <div className="empty-state">{t('admin.orders.empty')}</div>
             ) : (
               <table className="table">
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>Date</th>
-                    <th>Client</th>
-                    <th>E‑mail</th>
-                    <th>Total</th>
-                    <th>Statut</th>
+                    <th>{t('admin.orders.thId')}</th>
+                    <th>{t('admin.orders.thDate')}</th>
+                    <th>{t('admin.orders.thCustomer')}</th>
+                    <th>{t('admin.orders.thEmail')}</th>
+                    <th>{t('admin.orders.thTotal')}</th>
+                    <th>{t('admin.orders.thStatus')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -81,11 +84,11 @@ export function AdminOrdersPage() {
                       onClick={() => openOrder(o.id)}
                     >
                       <td>#{o.id}</td>
-                      <td>{new Date(o.created_at).toLocaleString()}</td>
+                      <td>{new Date(o.created_at).toLocaleString(dateLocale)}</td>
                       <td>{o.customer_name}</td>
                       <td>{o.customer_email}</td>
                       <td>{Number(Number(o.total_amount) % 1 === 0 ? Number(o.total_amount) : Number(o.total_amount).toFixed(2))}DH</td>
-                      <td>{o.status}</td>
+                      <td>{formatOrderStatusLabel(String(o.status), t)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -94,11 +97,9 @@ export function AdminOrdersPage() {
           </div>
 
           <div className="admin-panel">
-            <h2 className="section-title">Détail de la commande</h2>
+            <h2 className="section-title">{t('admin.orders.detailTitle')}</h2>
             {!selectedOrderId && (
-              <div className="empty-state">
-                Sélectionnez une commande pour voir le détail.
-              </div>
+              <div className="empty-state">{t('admin.orders.selectPrompt')}</div>
             )}
             {selectedOrderId && !orderDetail && (
               <div className="centered">
@@ -108,31 +109,33 @@ export function AdminOrdersPage() {
             {orderDetail && (
               <div className="order-detail">
                 <p>
-                  <strong>Commande :</strong> #{orderDetail.order.id}
+                  <strong>{t('admin.orders.labelOrder')}</strong> #{orderDetail.order.id}
                 </p>
                 <p>
-                  <strong>Client :</strong> {orderDetail.order.customer_name} (
-                  {orderDetail.order.customer_email})
+                  <strong>{t('admin.orders.labelCustomer')}</strong>{' '}
+                  {orderDetail.order.customer_name} ({orderDetail.order.customer_email})
                 </p>
                 <p>
-                  <strong>Adresse :</strong> {orderDetail.order.customer_address}
+                  <strong>{t('admin.orders.labelAddress')}</strong>{' '}
+                  {orderDetail.order.customer_address}
                 </p>
                 <p>
-                  <strong>Total :</strong>{' '}
+                  <strong>{t('admin.orders.labelTotal')}</strong>{' '}
                   {Number(Number(orderDetail.order.total_amount) % 1 === 0 ? Number(orderDetail.order.total_amount) : Number(orderDetail.order.total_amount).toFixed(2))}DH
                 </p>
                 <p>
-                  <strong>Statut :</strong> {orderDetail.order.status}
+                  <strong>{t('admin.orders.labelStatus')}</strong>{' '}
+                  {formatOrderStatusLabel(String(orderDetail.order.status), t)}
                 </p>
 
-                <h3 className="section-title">Articles</h3>
+                <h3 className="section-title">{t('admin.orders.itemsTitle')}</h3>
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Produit</th>
-                      <th>Quantité</th>
-                      <th>Prix unitaire</th>
-                      <th>Total ligne</th>
+                      <th>{t('admin.orders.thProduct')}</th>
+                      <th>{t('admin.orders.thQuantity')}</th>
+                      <th>{t('admin.orders.thUnitPrice')}</th>
+                      <th>{t('admin.orders.thLineTotal')}</th>
                     </tr>
                   </thead>
                   <tbody>

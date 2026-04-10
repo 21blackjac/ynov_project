@@ -7,8 +7,11 @@ import {
 } from '../api/products';
 import type { Product, ProductPayload } from '../api/products';
 import { ProductForm } from '../components/ProductForm';
+import { useI18n } from '../context/I18nContext';
+import { translateApiError } from '../utils/translateApiError';
 
 export function AdminProductsPage() {
+  const { t } = useI18n();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +25,8 @@ export function AdminProductsPage() {
       try {
         const res = await listProducts({ page: 1, pageSize: 100 });
         setProducts(res.items);
-      } catch (err: any) {
-        setError(err?.message || 'Failed to load products');
+      } catch (err: unknown) {
+        setError(translateApiError(err, t) || t('admin.products.loadFailed'));
       } finally {
         setLoading(false);
       }
@@ -46,12 +49,17 @@ export function AdminProductsPage() {
   }
 
   async function handleDelete(p: Product) {
-    if (!window.confirm(`Delete product "${p.name}"?`)) return;
+    if (
+      !window.confirm(
+        t('admin.products.deleteConfirm').replace('{name}', p.name),
+      )
+    )
+      return;
     try {
       await deleteProduct(p.id);
       setProducts((prev) => prev.filter((item) => item.id !== p.id));
-    } catch (err: any) {
-      alert(err?.message || 'Failed to delete product');
+    } catch (err: unknown) {
+      alert(translateApiError(err, t) || t('admin.products.deleteFailed'));
     }
   }
 
@@ -69,14 +77,14 @@ export function AdminProductsPage() {
     <div className="admin-layout">
       <div className="admin-header">
         <div>
-          <h1 className="page-title">Products</h1>
-          <p className="page-subtitle">Manage your store catalog.</p>
+          <h1 className="page-title">{t('admin.products.title')}</h1>
+          <p className="page-subtitle">{t('admin.products.subtitle')}</p>
         </div>
       </div>
 
       <div className="admin-toolbar">
         <button className="primary-button" onClick={openCreate}>
-          + New product
+          {t('admin.products.newProduct')}
         </button>
       </div>
 
@@ -93,10 +101,10 @@ export function AdminProductsPage() {
           <table className="table">
             <thead>
               <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Price</th>
-                <th>Stock</th>
+                <th>{t('admin.products.thId')}</th>
+                <th>{t('admin.products.thName')}</th>
+                <th>{t('admin.products.thPrice')}</th>
+                <th>{t('admin.products.thStock')}</th>
                 <th />
               </tr>
             </thead>
@@ -112,13 +120,13 @@ export function AdminProductsPage() {
                       className="link-button"
                       onClick={() => openEdit(p)}
                     >
-                      Edit
+                      {t('admin.products.edit')}
                     </button>
                     <button
                       className="link-button danger"
                       onClick={() => handleDelete(p)}
                     >
-                      Delete
+                      {t('admin.products.delete')}
                     </button>
                   </td>
                 </tr>
@@ -126,7 +134,7 @@ export function AdminProductsPage() {
               {products.length === 0 && (
                 <tr>
                   <td colSpan={5} className="empty-state">
-                    No products yet. Create your first product.
+                    {t('admin.products.empty')}
                   </td>
                 </tr>
               )}
@@ -144,7 +152,7 @@ export function AdminProductsPage() {
             }}
           >
             <h2 className="modal-title">
-              {editing ? 'Edit product' : 'New product'}
+              {editing ? t('admin.products.modalEdit') : t('admin.products.modalNew')}
             </h2>
             <ProductForm
               initial={editing}

@@ -15,10 +15,15 @@ import {
 } from 'recharts';
 import { getDashboardStats, type DashboardStats } from '../api/stats';
 import { listOrders } from '../api/orders';
+import { useI18n } from '../context/I18nContext';
+import { translateApiError } from '../utils/translateApiError';
+import { formatOrderStatusLabel } from '../utils/adminOrderStatus';
 
 const CHART_COLORS = ['#10b981', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899', '#6366f1'];
 
 export function AdminDashboardPage() {
+  const { t, locale } = useI18n();
+  const dateLocale = locale === 'fr' ? 'fr-FR' : 'en-GB';
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentOrders, setRecentOrders] = useState<Awaited<ReturnType<typeof listOrders>>['items']>([]);
   const [loading, setLoading] = useState(true);
@@ -36,10 +41,7 @@ export function AdminDashboardPage() {
         setStats(statsRes);
         setRecentOrders(ordersRes.items);
       } catch (err: unknown) {
-        const message = err && typeof err === 'object' && 'message' in err
-          ? String((err as { message: unknown }).message)
-          : 'Failed to load dashboard';
-        setError(message);
+        setError(translateApiError(err, t) || t('admin.dashboard.loadFailed'));
       } finally {
         setLoading(false);
       }
@@ -67,33 +69,39 @@ export function AdminDashboardPage() {
 
   if (!stats) return null;
 
-  const ordersByStatusData = Object.entries(stats.ordersByStatus).map(([name, value]) => ({
-    name,
-    value,
-  }));
+  const ordersByStatusData = Object.entries(stats.ordersByStatus).map(
+    ([name, value]) => ({
+      name: formatOrderStatusLabel(name, t),
+      value,
+    }),
+  );
 
   const statCards = [
     {
-      label: 'Total Revenue',
+      id: 'revenue',
+      label: t('admin.dashboard.totalRevenue'),
       value: `${Number(Number(stats.totalRevenue) % 1 === 0 ? Number(stats.totalRevenue) : Number(stats.totalRevenue).toFixed(2))}DH`,
       color: 'emerald',
       icon: 'MAD',
     },
     {
-      label: 'Total Orders',
-      value: stats.totalOrders.toLocaleString(),
+      id: 'orders',
+      label: t('admin.dashboard.totalOrders'),
+      value: stats.totalOrders.toLocaleString(dateLocale),
       color: 'violet',
       icon: '📦',
     },
     {
-      label: 'Users',
-      value: stats.totalUsers.toLocaleString(),
+      id: 'users',
+      label: t('admin.dashboard.users'),
+      value: stats.totalUsers.toLocaleString(dateLocale),
       color: 'amber',
       icon: '👤',
     },
     {
-      label: 'Products',
-      value: stats.totalProducts.toLocaleString(),
+      id: 'products',
+      label: t('admin.dashboard.products'),
+      value: stats.totalProducts.toLocaleString(dateLocale),
       color: 'cyan',
       icon: '🛍️',
     },
@@ -103,17 +111,15 @@ export function AdminDashboardPage() {
     <div className="admin-dashboard">
       <div className="admin-dashboard-header">
         <div>
-          <h1 className="admin-dashboard-title">Dashboard</h1>
-          <p className="admin-dashboard-subtitle">
-            Overview of your store performance.
-          </p>
+          <h1 className="admin-dashboard-title">{t('admin.dashboard.title')}</h1>
+          <p className="admin-dashboard-subtitle">{t('admin.dashboard.subtitle')}</p>
         </div>
       </div>
 
       <div className="dashboard-stat-cards">
         {statCards.map((card) => (
           <div
-            key={card.label}
+            key={card.id}
             className={`dashboard-stat-card dashboard-stat-card--${card.color}`}
           >
             <span className="dashboard-stat-card__icon">{card.icon}</span>
@@ -127,7 +133,7 @@ export function AdminDashboardPage() {
 
       <div className="dashboard-charts">
         <div className="dashboard-chart-panel">
-          <h2 className="dashboard-chart-title">Revenue (last 30 days)</h2>
+          <h2 className="dashboard-chart-title">{t('admin.dashboard.revenue30d')}</h2>
           <div className="dashboard-chart-inner">
             {stats.revenueByDay.length > 0 ? (
               <ResponsiveContainer width="100%" height={280}>
@@ -146,7 +152,14 @@ export function AdminDashboardPage() {
                     dataKey="date"
                     stroke="#94a3b8"
                     tick={{ fill: '#94a3b8', fontSize: 12 }}
-                    tickFormatter={(v) => (v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '')}
+                    tickFormatter={(v) =>
+                      v
+                        ? new Date(v).toLocaleDateString(dateLocale, {
+                            day: '2-digit',
+                            month: 'short',
+                          })
+                        : ''
+                    }
                   />
                   <YAxis
                     stroke="#94a3b8"
@@ -164,9 +177,11 @@ export function AdminDashboardPage() {
                     formatter={(value) => {
                       const n = Number(value ?? 0);
                       const formatted = Number(n % 1 === 0 ? n : n.toFixed(2));
-                      return [`DH${formatted}`, 'Revenue'];
+                      return [`DH${formatted}`, t('admin.dashboard.tooltipRevenue')];
                     }}
-                    labelFormatter={(label) => (label ? new Date(label).toLocaleDateString() : '')}
+                    labelFormatter={(label) =>
+                      label ? new Date(label).toLocaleDateString(dateLocale) : ''
+                    }
                   />
                   <Area
                     type="monotone"
@@ -178,15 +193,16 @@ export function AdminDashboardPage() {
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="dashboard-chart-empty">No revenue data yet.</div>
+              <div className="dashboard-chart-empty">{t('admin.dashboard.emptyRevenue')}</div>
             )}
           </div>
         </div>
 
         <div className="dashboard-chart-panel">
-          <h2 className="dashboard-chart-title">Orders &amp; unpaid carts</h2>
+          <h2 className="dashboard-chart-title">{t('admin.dashboard.ordersUnpaid')}</h2>
           <p className="page-subtitle" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
-            <strong>unpaid</strong> = signed-in customers with items in cart who have not checked out yet.
+            <strong>{t('admin.dashboard.unpaidLabel')}</strong>{' '}
+            {t('admin.dashboard.ordersUnpaidHintRest')}
           </p>
           <div className="dashboard-chart-inner">
             {ordersByStatusData.length > 0 ? (
@@ -224,7 +240,7 @@ export function AdminDashboardPage() {
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <div className="dashboard-chart-empty">No orders yet.</div>
+              <div className="dashboard-chart-empty">{t('admin.dashboard.emptyOrders')}</div>
             )}
           </div>
         </div>
@@ -233,36 +249,38 @@ export function AdminDashboardPage() {
       <div className="dashboard-recent">
         <div className="dashboard-chart-panel">
           <div className="dashboard-recent-header">
-            <h2 className="dashboard-chart-title">Recent orders</h2>
-            <Link to="/admin/orders" className="dashboard-link">View all</Link>
+            <h2 className="dashboard-chart-title">{t('admin.dashboard.recentOrders')}</h2>
+            <Link to="/admin/orders" className="dashboard-link">
+              {t('admin.dashboard.viewAll')}
+            </Link>
           </div>
           {recentOrders.length > 0 ? (
             <div className="table-wrapper">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>Date</th>
-                    <th>Customer</th>
-                    <th>Total</th>
-                    <th>Status</th>
+                    <th>{t('admin.dashboard.thId')}</th>
+                    <th>{t('admin.dashboard.thDate')}</th>
+                    <th>{t('admin.dashboard.thCustomer')}</th>
+                    <th>{t('admin.dashboard.thTotal')}</th>
+                    <th>{t('admin.dashboard.thStatus')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {recentOrders.map((o) => (
                     <tr key={o.id}>
                       <td>#{o.id}</td>
-                      <td>{new Date(o.created_at).toLocaleString()}</td>
+                      <td>{new Date(o.created_at).toLocaleString(dateLocale)}</td>
                       <td>{o.customer_name}</td>
                       <td>{Number(Number(o.total_amount) % 1 === 0 ? Number(o.total_amount) : Number(o.total_amount).toFixed(2))}DH</td>
-                      <td>{o.status}</td>
+                      <td>{formatOrderStatusLabel(String(o.status), t)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <div className="dashboard-chart-empty">No orders yet.</div>
+            <div className="dashboard-chart-empty">{t('admin.dashboard.emptyRecentOrders')}</div>
           )}
         </div>
       </div>

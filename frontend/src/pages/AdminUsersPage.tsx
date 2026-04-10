@@ -10,9 +10,13 @@ import type { User, PurchasedProduct } from '../api/users';
 import type { UserFormPayload } from '../components/UserForm';
 import { useAuth } from '../context/AuthContext';
 import { UserForm } from '../components/UserForm';
+import { useI18n } from '../context/I18nContext';
+import { translateApiError } from '../utils/translateApiError';
 
 export function AdminUsersPage() {
   const { user: currentUser, logout } = useAuth();
+  const { t, locale } = useI18n();
+  const dateLocale = locale === 'fr' ? 'fr-FR' : 'en-GB';
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,10 +35,7 @@ export function AdminUsersPage() {
         const res = await listUsers({ page: 1, pageSize: 100, search });
         setUsers(res.items);
       } catch (err: unknown) {
-        const message = err && typeof err === 'object' && 'message' in err
-          ? String((err as { message: unknown }).message)
-          : 'Failed to load users';
-        setError(message);
+        setError(translateApiError(err, t) || t('admin.users.loadFailed'));
       } finally {
         setLoading(false);
       }
@@ -58,7 +59,7 @@ export function AdminUsersPage() {
       );
     } else {
       if (!payload.password || payload.password.trim() === '') {
-        throw new Error('Password is required for new users');
+        throw new Error(t('admin.users.passwordRequiredNew'));
       }
       const res = await createUser({
         name: payload.name,
@@ -73,15 +74,19 @@ export function AdminUsersPage() {
   }
 
   async function handleDelete(u: User) {
-    if (!window.confirm(`Delete user "${u.name}" (${u.email})?`)) return;
+    if (
+      !window.confirm(
+        t('admin.users.deleteConfirm')
+          .replace('{name}', u.name)
+          .replace('{email}', u.email),
+      )
+    )
+      return;
     try {
       await deleteUser(u.id);
       setUsers((prev) => prev.filter((item) => item.id !== u.id));
     } catch (err: unknown) {
-      const message = err && typeof err === 'object' && 'message' in err
-        ? String((err as { message: unknown }).message)
-        : 'Failed to delete user';
-      alert(message);
+      alert(translateApiError(err, t) || t('admin.users.deleteFailed'));
     }
   }
 
@@ -117,7 +122,7 @@ export function AdminUsersPage() {
   function formatDate(createdAt: string | undefined) {
     if (!createdAt) return '—';
     try {
-      return new Date(createdAt).toLocaleDateString();
+      return new Date(createdAt).toLocaleDateString(dateLocale);
     } catch {
       return createdAt;
     }
@@ -127,17 +132,18 @@ export function AdminUsersPage() {
     <div className="admin-layout">
       <div className="admin-header">
         <div>
-          <h1 className="page-title">Users</h1>
-          <p className="page-subtitle">Manage user accounts.</p>
+          <h1 className="page-title">{t('admin.users.title')}</h1>
+          <p className="page-subtitle">{t('admin.users.subtitle')}</p>
         </div>
         <div className="admin-header-right">
           {currentUser && (
             <span className="user-chip">
-              {currentUser.name} {currentUser.is_admin ? '(admin)' : ''}
+              {currentUser.name}{' '}
+              {currentUser.is_admin ? t('nav.adminSuffix') : ''}
             </span>
           )}
           <button className="secondary-button" onClick={logout}>
-            Log out
+            {t('admin.users.logout')}
           </button>
         </div>
       </div>
@@ -146,13 +152,13 @@ export function AdminUsersPage() {
         <input
           type="search"
           className="form-input"
-          placeholder="Search by name or email..."
+          placeholder={t('admin.users.searchPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           style={{ maxWidth: 280 }}
         />
         <button className="primary-button" onClick={openCreate}>
-          + New user
+          {t('admin.users.newUser')}
         </button>
       </div>
 
@@ -169,12 +175,12 @@ export function AdminUsersPage() {
           <table className="table">
             <thead>
               <tr>
-                <th>ID</th>
-                <th>Email</th>
-                <th>Name</th>
-                <th>Admin</th>
-                <th>Created</th>
-                <th>Purchased</th>
+                <th>{t('admin.users.thId')}</th>
+                <th>{t('admin.users.thEmail')}</th>
+                <th>{t('admin.users.thName')}</th>
+                <th>{t('admin.users.thAdmin')}</th>
+                <th>{t('admin.users.thCreated')}</th>
+                <th>{t('admin.users.thPurchased')}</th>
                 <th />
               </tr>
             </thead>
@@ -184,7 +190,7 @@ export function AdminUsersPage() {
                   <td>{u.id}</td>
                   <td>{u.email}</td>
                   <td>{u.name}</td>
-                  <td>{u.is_admin ? 'Yes' : 'No'}</td>
+                  <td>{u.is_admin ? t('admin.users.yes') : t('admin.users.no')}</td>
                   <td>{formatDate(u.created_at)}</td>
                   <td>
                     <button
@@ -192,7 +198,7 @@ export function AdminUsersPage() {
                       className="link-button"
                       onClick={() => openPurchases(u)}
                     >
-                      View purchases
+                      {t('admin.users.viewPurchases')}
                     </button>
                   </td>
                   <td className="table-actions">
@@ -200,15 +206,19 @@ export function AdminUsersPage() {
                       className="link-button"
                       onClick={() => openEdit(u)}
                     >
-                      Edit
+                      {t('admin.users.edit')}
                     </button>
                     <button
                       className="link-button danger"
                       onClick={() => handleDelete(u)}
                       disabled={currentUser?.id === u.id}
-                      title={currentUser?.id === u.id ? 'You cannot delete your own account' : undefined}
+                      title={
+                        currentUser?.id === u.id
+                          ? t('admin.users.cannotDeleteSelf')
+                          : undefined
+                      }
                     >
-                      Delete
+                      {t('admin.users.delete')}
                     </button>
                   </td>
                 </tr>
@@ -216,7 +226,7 @@ export function AdminUsersPage() {
               {users.length === 0 && (
                 <tr>
                   <td colSpan={7} className="empty-state">
-                    No users found.
+                    {t('admin.users.empty')}
                   </td>
                 </tr>
               )}
@@ -234,7 +244,7 @@ export function AdminUsersPage() {
             }}
           >
             <h2 className="modal-title">
-              {editing ? 'Edit user' : 'New user'}
+              {editing ? t('admin.users.modalEdit') : t('admin.users.modalNew')}
             </h2>
             <UserForm
               initial={editing}
@@ -256,7 +266,7 @@ export function AdminUsersPage() {
             style={{ maxWidth: 520 }}
           >
             <h2 className="modal-title">
-              Purchased products — {purchasesUser.name}
+              {t('admin.users.purchasesTitle').replace('{name}', purchasesUser.name)}
             </h2>
             {purchasesLoading ? (
               <div className="centered" style={{ padding: '1.5rem' }}>
@@ -264,16 +274,16 @@ export function AdminUsersPage() {
               </div>
             ) : purchasedProducts.length === 0 ? (
               <p className="empty-state" style={{ padding: '1rem 0' }}>
-                No purchases yet.
+                {t('admin.users.noPurchases')}
               </p>
             ) : (
               <div className="table-wrapper" style={{ marginTop: '0.5rem' }}>
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Product</th>
-                      <th>Total qty</th>
-                      <th>Last ordered</th>
+                      <th>{t('admin.users.purchasesThProduct')}</th>
+                      <th>{t('admin.users.purchasesThQty')}</th>
+                      <th>{t('admin.users.purchasesThLastOrdered')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -294,7 +304,7 @@ export function AdminUsersPage() {
             )}
             <div style={{ marginTop: '1rem', textAlign: 'right' }}>
               <button className="secondary-button" onClick={closePurchases}>
-                Close
+                {t('admin.users.close')}
               </button>
             </div>
           </div>

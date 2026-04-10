@@ -53,8 +53,8 @@ export function AdminLoginPage() {
   return (
     <div className="auth-container">
       <div className="auth-card auth-card-admin">
-        <h1 className="auth-title">Admin sign in</h1>
-        <p className="auth-subtitle">Administrators only. Use your admin account.</p>
+        <h1 className="auth-title">{t('admin.login.title')}</h1>
+        <p className="auth-subtitle">{t('admin.login.subtitle')}</p>
         {sessionExpired && (
           <div className="form-notice" role="status">
             {t('auth.sessionExpiredNotice')}
@@ -62,7 +62,7 @@ export function AdminLoginPage() {
         )}
         <form onSubmit={handleSubmit} className="form">
           <label className="form-label">
-            Email
+            {t('auth.email')}
             <input
               type="email"
               className="form-input"
@@ -74,7 +74,7 @@ export function AdminLoginPage() {
             />
           </label>
           <label className="form-label">
-            Password
+            {t('auth.password')}
             <input
               type="password"
               className="form-input"
@@ -88,7 +88,7 @@ export function AdminLoginPage() {
           </label>
           {mfaToken && (
             <label className="form-label">
-              Authentication code
+              {t('admin.login.mfaCode')}
               <input
                 type="text"
                 className="form-input"
@@ -108,7 +108,11 @@ export function AdminLoginPage() {
             className="primary-button"
             disabled={submitting}
           >
-            {submitting ? 'Signing in...' : mfaToken ? 'Verify code' : 'Admin sign in'}
+            {submitting
+              ? t('admin.login.signingIn')
+              : mfaToken
+                ? t('admin.login.verifyCode')
+                : t('admin.login.title')}
           </button>
           {mfaToken && (
             <button
@@ -120,12 +124,13 @@ export function AdminLoginPage() {
               }}
               disabled={submitting}
             >
-              Use another account
+              {t('admin.login.useAnotherAccount')}
             </button>
           )}
         </form>
         <p className="auth-footer">
-          Customer? <Link to="/login">Sign in to the store</Link>
+          {t('admin.login.customerPrompt')}{' '}
+          <Link to="/login">{t('admin.login.customerSignIn')}</Link>
         </p>
       </div>
     </div>

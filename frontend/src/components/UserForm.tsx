@@ -4,6 +4,7 @@ import type { User } from '../api/users';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
 import { evaluatePasswordStrength } from '../utils/passwordStrength';
 import { useI18n } from '../context/I18nContext';
+import { translateApiError } from '../utils/translateApiError';
 
 export interface UserFormPayload {
   name: string;
@@ -66,10 +67,7 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
       }
       await onSubmit(payload);
     } catch (err: unknown) {
-      const message = err && typeof err === 'object' && 'message' in err
-        ? String((err as { message: unknown }).message)
-        : 'Failed to save user';
-      setError(message);
+      setError(translateApiError(err, t) || t('admin.userForm.saveFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -78,7 +76,7 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
   return (
     <form className="form" onSubmit={handleSubmit}>
       <label className="form-label">
-        Name
+        {t('admin.userForm.name')}
         <input
           className="form-input"
           value={name}
@@ -87,7 +85,7 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
         />
       </label>
       <label className="form-label">
-        Email
+        {t('admin.userForm.email')}
         <input
           type="email"
           className="form-input"
@@ -97,7 +95,8 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
         />
       </label>
       <label className="form-label">
-        Password {isEdit && '(leave blank to keep current)'}
+        {t('admin.userForm.password')}
+        {isEdit ? ` ${t('admin.userForm.passwordLeaveBlank')}` : ''}
         <input
           type="password"
           className="form-input"
@@ -118,7 +117,7 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
           checked={isAdmin}
           onChange={(e) => setIsAdmin(e.target.checked)}
         />
-        Admin
+        {t('admin.userForm.admin')}
       </label>
       {passwordStrengthError && (
         <div className="form-error">{passwordStrengthError}</div>
@@ -131,14 +130,18 @@ export function UserForm({ initial, onSubmit, onCancel }: UserFormProps) {
           onClick={onCancel}
           disabled={submitting}
         >
-          Cancel
+          {t('admin.userForm.cancel')}
         </button>
         <button
           type="submit"
           className="primary-button"
           disabled={submitting || isPasswordWeak}
         >
-          {submitting ? 'Saving...' : isEdit ? 'Update user' : 'Create user'}
+          {submitting
+            ? t('admin.userForm.saving')
+            : isEdit
+              ? t('admin.userForm.updateUser')
+              : t('admin.userForm.createUser')}
         </button>
       </div>
     </form>

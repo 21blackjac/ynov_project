@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import type { Product, ProductPayload } from '../api/products';
+import { useI18n } from '../context/I18nContext';
+import { translateApiError } from '../utils/translateApiError';
 
 interface ProductFormProps {
   initial?: Product | null;
@@ -9,6 +11,7 @@ interface ProductFormProps {
 }
 
 export function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -45,8 +48,8 @@ export function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
         image_url: imageUrl || undefined,
         stock,
       });
-    } catch (err: any) {
-      setError(err?.message || 'Failed to save product');
+    } catch (err: unknown) {
+      setError(translateApiError(err, t) || t('admin.productForm.saveFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -55,7 +58,7 @@ export function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
   return (
     <form className="form" onSubmit={handleSubmit}>
       <label className="form-label">
-        Name
+        {t('admin.productForm.name')}
         <input
           className="form-input"
           value={name}
@@ -64,7 +67,7 @@ export function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
         />
       </label>
       <label className="form-label">
-        Description
+        {t('admin.productForm.description')}
         <textarea
           className="form-input"
           value={description}
@@ -74,7 +77,7 @@ export function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
         />
       </label>
       <label className="form-label">
-        Price
+        {t('admin.productForm.price')}
         <input
           type="number"
           step="0.01"
@@ -86,7 +89,7 @@ export function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
         />
       </label>
       <label className="form-label">
-        Image URL
+        {t('admin.productForm.imageUrl')}
         <input
           className="form-input"
           value={imageUrl}
@@ -94,7 +97,7 @@ export function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
         />
       </label>
       <label className="form-label">
-        Stock
+        {t('admin.productForm.stock')}
         <input
           type="number"
           min="0"
@@ -112,14 +115,18 @@ export function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
           onClick={onCancel}
           disabled={submitting}
         >
-          Cancel
+          {t('admin.productForm.cancel')}
         </button>
         <button
           type="submit"
           className="primary-button"
           disabled={submitting}
         >
-          {submitting ? 'Saving...' : initial ? 'Update product' : 'Create product'}
+          {submitting
+            ? t('admin.productForm.saving')
+            : initial
+              ? t('admin.productForm.updateProduct')
+              : t('admin.productForm.createProduct')}
         </button>
       </div>
     </form>
