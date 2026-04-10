@@ -14,7 +14,7 @@ This document assesses the **ynov_project** web application against the [OWASP T
 | A04 | Cryptographic Failures | **OK** | Argon2id/bcrypt; reset token hashed; JWT signed; TLS at reverse proxy |
 | A05 | Injection | **OK** | Parameterized Knex queries; LIKE escaped |
 | A06 | Insecure Design | **Partial** | Validation + transaction checkout; tune limits/CAPTCHA if abused |
-| A07 | Authentication Failures | **OK** | Rate limits; MFA TOTP optional; **access JWT in httpOnly cookie** + refresh rotation |
+| A07 | Authentication Failures | **OK** | Rate limits; **MFA mandatory for admin APIs**; **access JWT in httpOnly cookie** + refresh rotation |
 | A08 | Software or Data Integrity Failures | **OK** | JWT verify; Clerk server verification; **CSRF** on cookie-backed mutating API |
 | A09 | Security Logging & Alerting Failures | **Partial** | **Structured JSON logs (Pino)**; **append-only `audit_logs`** for admin product/user actions; ship logs + alerts in production |
 | A10 | Mishandling of Exceptional Conditions | **Partial** | Central error handler returns generic message in prod; no fail-open auth paths identified |
@@ -32,6 +32,7 @@ This document assesses the **ynov_project** web application against the [OWASP T
 | Access token storage | Short-lived **access JWT** in **`httpOnly`** cookie (`path=/api`, `SameSite=Lax`, `Secure` in production); **opaque refresh** cookie unchanged |
 | CSRF | **`GET /api/auth/csrf-token`** sets readable `csrf_token` cookie; mutating requests **except** session-establishing auth endpoints require **`X-CSRF-Token`** matching the cookie |
 | Session refresh | **`POST /api/auth/refresh`** rotates refresh + sets new access cookie; frontend no longer stores JWT in memory |
+| Admin MFA | **`requireAdmin`** checks DB for **`mfa_enabled` + `mfa_secret`**; override with **`ADMIN_MFA_REQUIRED=false`** only in emergencies |
 
 **Operational (not in code):** Log shipping (e.g. CloudWatch, Datadog, ELK), alerts on 5xx/401 spikes, **manual DB backups**, and **incident response runbooks** remain the operator’s responsibility (see ISO 27001 / org procedures).
 
@@ -95,7 +96,7 @@ This document assesses the **ynov_project** web application against the [OWASP T
 
 **Status: OK**
 
-- Login/admin-login rate limits; MFA (TOTP + backup codes) for accounts that enable it.
+- Login/admin-login rate limits; MFA (TOTP + backup codes). **Admin API routes** require **`mfa_enabled` + `mfa_secret`** unless `ADMIN_MFA_REQUIRED=false` (emergency only).
 - **Access JWT** delivered via **httpOnly cookie**; refresh token opaque + **httpOnly**; **CSRF** on state-changing API calls when cookies are sent.
 
 ---

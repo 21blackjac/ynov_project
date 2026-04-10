@@ -259,6 +259,8 @@ export const en = {
   'errors.auth.mfaStepUpRequired':
     'Authentication code is required for this action (password change or checkout with MFA enabled).',
   'errors.auth.csrfInvalid': 'Security token missing or invalid. Refresh the page and try again.',
+  'errors.auth.adminMfaRequired':
+    'Administrators must enable multi-factor authentication before using the admin console. Open Profile to set up MFA.',
 } as const;
 
 export const fr: Record<MessageKey, string> = {
@@ -529,4 +531,6 @@ export const fr: Record<MessageKey, string> = {
     'Un code d’authentification est requis pour cette action (changement de mot de passe ou commande avec MFA).',
   'errors.auth.csrfInvalid':
     'Jeton de sécurité manquant ou invalide. Actualisez la page et réessayez.',
+  'errors.auth.adminMfaRequired':
+    'Les administrateurs doivent activer l’authentification multifacteur avant d’utiliser la console d’administration. Ouvrez le profil pour configurer la MFA.',
 };

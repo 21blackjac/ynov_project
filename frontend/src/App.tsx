@@ -1,6 +1,14 @@
 import './App.css';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -29,26 +37,47 @@ import { AppFooter } from './components/AppFooter';
 import { CookieBanner } from './components/CookieBanner';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { LegalNoticePage } from './pages/LegalNoticePage';
+import { getMfaStatus } from './api/auth';
 
-function ProtectedAdminDashboardRoute() {
-  const { user, loading } = useAuth();
+function AdminMfaGate({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const [ready, setReady] = useState(false);
+  const navigate = useNavigate();
 
-  if (loading) {
+  useEffect(() => {
+    if (!user?.is_admin) {
+      setReady(true);
+      return;
+    }
+    let cancelled = false;
+    void getMfaStatus()
+      .then((s) => {
+        if (cancelled) return;
+        if (!s.enabled) {
+          navigate('/profile', { replace: true, state: { highlightMfa: true } });
+          return;
+        }
+        setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, navigate]);
+
+  if (!ready) {
     return (
       <div className="centered">
         <div className="spinner" />
       </div>
     );
   }
-
-  if (!user || !user.is_admin) {
-    return <Navigate to="/admin/login" replace />;
-  }
-
-  return <AdminDashboardPage />;
+  return <>{children}</>;
 }
 
-function ProtectedAdminRoute() {
+function ProtectedAdminShell({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -63,43 +92,7 @@ function ProtectedAdminRoute() {
     return <Navigate to="/admin/login" replace />;
   }
 
-  return <AdminProductsPage />;
-}
-
-function ProtectedAdminOrdersRoute() {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="centered">
-        <div className="spinner" />
-      </div>
-    );
-  }
-
-  if (!user || !user.is_admin) {
-    return <Navigate to="/admin/login" replace />;
-  }
-
-  return <AdminOrdersPage />;
-}
-
-function ProtectedAdminUsersRoute() {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="centered">
-        <div className="spinner" />
-      </div>
-    );
-  }
-
-  if (!user || !user.is_admin) {
-    return <Navigate to="/admin/login" replace />;
-  }
-
-  return <AdminUsersPage />;
+  return <AdminMfaGate>{children}</AdminMfaGate>;
 }
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -414,10 +407,38 @@ function App() {
                       <Route path="/sso-callback" element={<AuthenticateWithRedirectCallback />} />
                       <Route path="/admin/login" element={<AdminLoginPage />} />
                       <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-                      <Route path="/admin/dashboard" element={<ProtectedAdminDashboardRoute />} />
-                      <Route path="/admin/products" element={<ProtectedAdminRoute />} />
-                      <Route path="/admin/orders" element={<ProtectedAdminOrdersRoute />} />
-                      <Route path="/admin/users" element={<ProtectedAdminUsersRoute />} />
+                      <Route
+                        path="/admin/dashboard"
+                        element={
+                          <ProtectedAdminShell>
+                            <AdminDashboardPage />
+                          </ProtectedAdminShell>
+                        }
+                      />
+                      <Route
+                        path="/admin/products"
+                        element={
+                          <ProtectedAdminShell>
+                            <AdminProductsPage />
+                          </ProtectedAdminShell>
+                        }
+                      />
+                      <Route
+                        path="/admin/orders"
+                        element={
+                          <ProtectedAdminShell>
+                            <AdminOrdersPage />
+                          </ProtectedAdminShell>
+                        }
+                      />
+                      <Route
+                        path="/admin/users"
+                        element={
+                          <ProtectedAdminShell>
+                            <AdminUsersPage />
+                          </ProtectedAdminShell>
+                        }
+                      />
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                   </main>
