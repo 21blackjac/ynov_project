@@ -204,7 +204,7 @@ const legalEn: LegalSection[] = [
       'Company name: Ytech space',
       'Legal form: SAS',
       'Registered office: Casablanca, Morocco',
-      'Contact email: info@ytechspace.com',
+      'Contact email: yechsolution@gmail.com',
       'Publication director: Mustapha Chaiq',
     ],
   },
@@ -213,7 +213,7 @@ const legalEn: LegalSection[] = [
     title: 'Hosting',
     body: [
       'The website is hosted by Oracle Cloud Infrastructure, based in Casablanca, Morocco.',
-      'For hosting support, contact info@ytechspace.com. Security and availability measures are implemented to protect the service and personal data in accordance with applicable regulations.',
+      'For hosting support, contact yechsolution@gmail.com. Security and availability measures are implemented to protect the service and personal data in accordance with applicable regulations.',
     ],
   },
   {
@@ -233,7 +233,7 @@ const legalFr: LegalSection[] = [
       'Raison sociale : Ytech space',
       'Forme juridique : SAS',
       'Siège social : Casablanca, Maroc',
-      'Contact : info@ytechspace.com',
+      'Contact : yechsolution@gmail.com',
       'Directeur de publication : Mustapha Chaiq',
     ],
   },
@@ -242,7 +242,7 @@ const legalFr: LegalSection[] = [
     title: 'Hébergement',
     body: [
       'Le site est hébergé par Oracle Cloud Infrastructure, basé à Casablanca, Maroc.',
-      'Pour toute assistance liée à l’hébergement, contactez info@ytechspace.com. Des mesures de sécurité et de disponibilité sont mises en place afin de protéger le service et les données personnelles conformément à la réglementation applicable.',
+      'Pour toute assistance liée à l’hébergement, contactez yechsolution@gmail.com. Des mesures de sécurité et de disponibilité sont mises en place afin de protéger le service et les données personnelles conformément à la réglementation applicable.',
     ],
   },
   {
