@@ -205,7 +205,7 @@ const legalEn: LegalSection[] = [
       'Legal form: SAS',
       'Registered office: Casablanca, Morocco',
       'Contact email: yechsolution@gmail.com',
-      'Publication director: Mustapha Chaiq',
+      'Publication director: Ytech IT Team',
     ],
   },
   {
