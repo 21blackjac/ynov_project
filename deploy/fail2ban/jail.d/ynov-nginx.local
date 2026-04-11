@@ -1,0 +1,32 @@
+# Nginx jails — logs from Docker bind mount (see docker-compose: ./nginx/logs:/var/log/nginx).
+# Install: sudo cp deploy/fail2ban/jail.d/ynov-nginx.local /etc/fail2ban/jail.d/
+#          sudo fail2ban-client reload
+# Adjust logpath if the project is not at /home/ubuntu/ynov_project.
+
+[nginx-http-auth]
+enabled = true
+port    = http,https
+filter  = nginx-http-auth
+logpath = /home/ubuntu/ynov_project/nginx/logs/error.log
+maxretry = 5
+findtime = 10m
+bantime  = 1h
+
+[nginx-botsearch]
+enabled = true
+port    = http,https
+filter  = nginx-botsearch
+logpath = /home/ubuntu/ynov_project/nginx/logs/error.log
+maxretry = 2
+findtime = 10m
+bantime  = 24h
+
+# Triggers when nginx logs rate-limit hits (matches limit_req in nginx config).
+[nginx-limit-req]
+enabled = true
+port    = http,https
+filter  = nginx-limit-req
+logpath = /home/ubuntu/ynov_project/nginx/logs/error.log
+maxretry = 10
+findtime = 1m
+bantime  = 30m
