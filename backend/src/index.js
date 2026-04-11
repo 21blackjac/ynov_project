@@ -10,6 +10,7 @@ const pinoHttp = require('pino-http');
 
 const { db, testConnection } = require('./db');
 const logger = require('./utils/logger');
+const { verifySmtpReady } = require('./email');
 const { csrfProtection } = require('./middleware/csrf');
 
 dotenv.config();
@@ -165,4 +166,5 @@ app.use((err, req, res, next) => {
 app.listen(PORT, async () => {
   logger.info({ port: PORT }, 'Backend API listening');
   await testConnection();
+  await verifySmtpReady();
 });

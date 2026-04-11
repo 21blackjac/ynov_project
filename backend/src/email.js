@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const logger = require('./utils/logger');
 
 let transporter;
 
@@ -20,9 +21,9 @@ function getTransporter() {
   } = process.env;
 
   if (!SMTP_HOST || !SMTP_PORT || !MAIL_FROM) {
-    console.warn(
+    logger.warn(
       '[email] SMTP is not fully configured (SMTP_HOST/SMTP_PORT/MAIL_FROM). ' +
-        'Password reset emails will be logged to the console instead of being sent.'
+        'Password reset and contact notifications will not be sent.'
     );
     return null;
   }
@@ -32,7 +33,7 @@ function getTransporter() {
   const pass = normalizeSmtpPassword(SMTP_PASS);
 
   if (/gmail\.com/i.test(SMTP_HOST) && (!SMTP_USER || !pass)) {
-    console.warn(
+    logger.warn(
       '[email] Gmail SMTP needs SMTP_USER + SMTP_PASS (Google App Password with 2FA).'
     );
   }
@@ -446,9 +447,36 @@ Reply directly to ${visitorEmail} to respond.
   }
 }
 
+/**
+ * Call once at startup. Verifies SMTP auth so misconfigured Gmail/App Password fails fast in logs.
+ */
+async function verifySmtpReady() {
+  const t = getTransporter();
+  if (!t) {
+    logger.warn('[email] Contact/order/password emails disabled until SMTP_HOST, SMTP_PORT, MAIL_FROM are set.');
+    return;
+  }
+  const notify = getContactNotifyRecipient();
+  if (!notify) {
+    logger.warn(
+      '[email] Set CONTACT_NOTIFY_EMAIL (or SMTP_USER / MAIL_FROM) to receive contact form messages.'
+    );
+  }
+  try {
+    await t.verify();
+    logger.info('[email] SMTP ready (contact notifications → %s)', notify || '(set CONTACT_NOTIFY_EMAIL)');
+  } catch (err) {
+    logger.error(
+      { err: err && err.message, code: err && err.code },
+      '[email] SMTP verify failed — check SMTP_USER/SMTP_PASS (Gmail: 16-char App Password, no spaces needed)'
+    );
+  }
+}
+
 module.exports = {
   sendPasswordResetEmail,
   sendOrderConfirmationEmail,
-  sendContactFormNotification
+  sendContactFormNotification,
+  verifySmtpReady
 };
 
