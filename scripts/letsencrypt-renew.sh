@@ -21,7 +21,12 @@ if [[ $(id -u) -ne 0 ]]; then
 fi
 
 # Restart nginx only when a certificate was renewed (deploy-hook, not every night).
-DEPLOY_HOOK="cd $(printf '%q' "$ROOT") && docker compose restart frontend"
+# Prefer explicit container name so this works without Docker Compose v2 plugin.
+if [[ $(id -u) -eq 0 ]]; then
+  DEPLOY_HOOK="docker restart ynov_project-frontend-1"
+else
+  DEPLOY_HOOK="sudo docker restart ynov_project-frontend-1"
+fi
 
 if [[ -d "/etc/letsencrypt/live/$DOMAIN" ]] && command -v certbot >/dev/null 2>&1; then
   "${CERTBOT[@]}" renew --quiet --deploy-hook "$DEPLOY_HOOK"
@@ -38,7 +43,7 @@ if docker compose --profile tls run --rm --entrypoint sh certbot -c \
   "test -f /etc/letsencrypt/live/$DOMAIN/fullchain.pem && test -f /etc/letsencrypt/live/$DOMAIN/privkey.pem"; then
   docker compose --profile tls run --rm --entrypoint sh certbot -c \
     "cp /etc/letsencrypt/live/$DOMAIN/fullchain.pem /nginx-certs/ && cp /etc/letsencrypt/live/$DOMAIN/privkey.pem /nginx-certs/ && chmod 644 /nginx-certs/fullchain.pem && chmod 600 /nginx-certs/privkey.pem"
-  docker compose restart frontend
+  if [[ $(id -u) -eq 0 ]]; then docker restart ynov_project-frontend-1; else sudo docker restart ynov_project-frontend-1; fi
   echo "Renew finished (copied PEMs to ./certs — legacy; prefer host /etc/letsencrypt mount)."
 else
   echo "No certificate in Docker certbot volume for $DOMAIN."

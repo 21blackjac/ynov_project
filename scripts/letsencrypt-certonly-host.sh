@@ -26,6 +26,6 @@ sudo certbot certonly --webroot -w "$ROOT/acme-webroot" \
   --non-interactive
 
 echo "==> Restarting frontend (nginx loads /etc/letsencrypt/live/...)"
-docker compose restart frontend
+if [[ $(id -u) -eq 0 ]]; then docker restart ynov_project-frontend-1; else sudo docker restart ynov_project-frontend-1; fi
 
 echo "Done. Open https://$DOMAIN"
