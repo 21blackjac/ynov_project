@@ -3,6 +3,7 @@ const rateLimit = require('express-rate-limit');
 const { db } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { sendOrderConfirmationEmail } = require('../email');
+const logger = require('../utils/logger');
 const { encryptOrderCustomerPII } = require('../utils/orderContactCrypto');
 const { verifyMfaStepUp } = require('../utils/mfaUser');
 
@@ -261,8 +262,8 @@ router.post('/', checkoutPostLimiter, requireAuth, async (req, res, next) => {
         }))
       });
     } catch (emailErr) {
-      // eslint-disable-next-line no-console
-      console.error('[checkout] Order confirmation email failed:', emailErr);
+      const log = req.log || logger;
+      log.error({ err: emailErr, orderId: orderResult.orderId }, '[checkout] Order confirmation email failed');
     }
 
     res.status(201).json({

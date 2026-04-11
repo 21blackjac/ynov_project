@@ -248,24 +248,47 @@ async function sendOrderConfirmationEmail(to, orderDetails) {
 </html>`;
 
   if (!t) {
-    console.log('[email] Order confirmation for %s — order #%s:\n%s', to, orderId, text);
+    logger.warn(
+      { to, orderId, items: items.length },
+      '[email] Order confirmation not sent — configure SMTP_HOST, SMTP_PORT, MAIL_FROM, SMTP_USER, SMTP_PASS'
+    );
     return;
   }
 
-  const info = await t.sendMail({
+  /** Shop copy: ORDER_BCC_EMAIL, or CONTACT_NOTIFY_EMAIL if ORDER_BCC_EMAIL unset. Omits if same as customer. */
+  const bccList = getOrderBccEmails(to);
+
+  const mailOpts = {
     from,
     to,
     subject,
     text,
     html
-  });
-  // eslint-disable-next-line no-console
-  console.log(
-    '[email] Order confirmation sent to %s order #%s messageId=%s',
-    to,
-    orderId,
-    info.messageId
+  };
+  if (bccList.length) {
+    mailOpts.bcc = bccList;
+  }
+
+  const info = await t.sendMail(mailOpts);
+  logger.info(
+    { to, orderId, messageId: info.messageId, bcc: bccList.length ? bccList : undefined },
+    '[email] Order confirmation sent'
   );
+}
+
+/**
+ * BCC addresses for order confirmations (shop inbox). Excludes the customer address.
+ */
+function getOrderBccEmails(customerEmail) {
+  const raw =
+    process.env.ORDER_BCC_EMAIL !== undefined
+      ? String(process.env.ORDER_BCC_EMAIL)
+      : String(process.env.CONTACT_NOTIFY_EMAIL || '');
+  const cust = String(customerEmail || '').toLowerCase().trim();
+  return raw
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((e) => e && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(e) && e !== cust);
 }
 
 /**
