@@ -3,6 +3,10 @@
 .env.local
 .env.*.local
 *.env
+# *.env does not match paths named only ".env" — ignore everywhere
+**/.env
+backend/.env
+frontend/.env
 
 Dependencies
 node_modules
