@@ -12,13 +12,11 @@ function normalizeSmtpPassword(pass) {
 function getTransporter() {
   if (transporter) return transporter;
 
-  const {
-    SMTP_HOST,
-    SMTP_PORT,
-    SMTP_USER,
-    SMTP_PASS,
-    MAIL_FROM
-  } = process.env;
+  const SMTP_HOST = typeof process.env.SMTP_HOST === 'string' ? process.env.SMTP_HOST.trim() : '';
+  const SMTP_PORT = process.env.SMTP_PORT;
+  const SMTP_USER = typeof process.env.SMTP_USER === 'string' ? process.env.SMTP_USER.trim() : '';
+  const SMTP_PASS = process.env.SMTP_PASS;
+  const MAIL_FROM = typeof process.env.MAIL_FROM === 'string' ? process.env.MAIL_FROM.trim() : '';
 
   if (!SMTP_HOST || !SMTP_PORT || !MAIL_FROM) {
     logger.warn(
