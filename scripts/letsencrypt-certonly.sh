@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Issue a Let's Encrypt certificate (HTTP-01) and install PEMs into ./certs for nginx.
+# Issue a Let's Encrypt certificate via Docker Certbot and copy PEMs into ./certs (legacy).
+# Production setup: mount host /etc/letsencrypt in docker-compose and use:
+#   ./scripts/letsencrypt-certonly-host.sh
+#
 # Run on the Linux server from the project root, AFTER:
 #   - DNS A record points to this host
 #   - Ports 80/443 open

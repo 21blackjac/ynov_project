@@ -1,28 +1,46 @@
 #!/usr/bin/env bash
-# Renew Let's Encrypt certs if due, copy to ./certs, restart nginx.
-# Suitable for cron twice a week, e.g.:
-#   0 3 * * 1,4 cd /path/to/ynov_project && LE_DOMAIN=ytechspace.duckdns.org ./scripts/letsencrypt-renew.sh >> /var/log/letsencrypt-renew.log 2>&1
-
+# Renew certs on the HOST and reload nginx when a cert actually renews.
+# Intended for: Certbot on Linux + nginx container mounting /etc/letsencrypt:ro
+#
+# Cron (root), restarts frontend only when Certbot renews a cert:
+#   0 3 * * * cd /home/ubuntu/ynov_project && ./scripts/letsencrypt-renew.sh >> /var/log/letsencrypt-renew.log 2>&1
+#
+# Manual (non-root): sudo ./scripts/letsencrypt-renew.sh
+#
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 DOMAIN="${LE_DOMAIN:-ytechspace.duckdns.org}"
+WEBROOT="$ROOT/acme-webroot"
+mkdir -p "$WEBROOT"
 
+CERTBOT=(certbot)
+if [[ $(id -u) -ne 0 ]]; then
+  CERTBOT=(sudo certbot)
+fi
+
+# Restart nginx only when a certificate was renewed (deploy-hook, not every night).
+DEPLOY_HOOK="cd $(printf '%q' "$ROOT") && docker compose restart frontend"
+
+if [[ -d "/etc/letsencrypt/live/$DOMAIN" ]] && command -v certbot >/dev/null 2>&1; then
+  "${CERTBOT[@]}" renew --quiet --deploy-hook "$DEPLOY_HOOK"
+  echo "Host certbot renew finished for $DOMAIN (frontend restarted only if a cert renewed)."
+  exit 0
+fi
+
+echo "No host cert at /etc/letsencrypt/live/$DOMAIN — trying Docker Certbot volume flow (legacy)."
 docker compose --profile tls run --rm certbot renew \
   --webroot -w /var/www/certbot \
   --non-interactive
 
-# Copy only if this host has ever run certonly here (certbot_etc volume populated).
-# If you only copied ./certs from another server, live/… does not exist → skip copy (no error).
 if docker compose --profile tls run --rm --entrypoint sh certbot -c \
   "test -f /etc/letsencrypt/live/$DOMAIN/fullchain.pem && test -f /etc/letsencrypt/live/$DOMAIN/privkey.pem"; then
   docker compose --profile tls run --rm --entrypoint sh certbot -c \
     "cp /etc/letsencrypt/live/$DOMAIN/fullchain.pem /nginx-certs/ && cp /etc/letsencrypt/live/$DOMAIN/privkey.pem /nginx-certs/ && chmod 644 /nginx-certs/fullchain.pem && chmod 600 /nginx-certs/privkey.pem"
   docker compose restart frontend
-  echo "Renew check finished for $DOMAIN (copied PEMs to ./certs, frontend restarted)."
+  echo "Renew finished (copied PEMs to ./certs — legacy; prefer host /etc/letsencrypt mount)."
 else
-  echo "No certificate in Docker certbot volume for $DOMAIN — skipping copy/restart."
-  echo "If ./certs came from another machine: renew there, re-copy PEMs, then: docker compose restart frontend"
-  echo "Or run once on this host: ./scripts/letsencrypt-certonly.sh (or letsencrypt-certonly-host.sh)"
+  echo "No certificate in Docker certbot volume for $DOMAIN."
+  echo "Use: ./scripts/letsencrypt-certonly-host.sh after nginx serves ACME on port 80."
 fi

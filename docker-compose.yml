@@ -48,7 +48,8 @@ services:
       - "443:443"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./certs:/etc/nginx/certs:ro
+      # Host Certbot store — renewed certs are picked up after nginx reload/restart (no copy to ./certs).
+      - /etc/letsencrypt:/etc/letsencrypt:ro
       - ./acme-webroot:/var/www/certbot:rw
       - ./nginx/logs:/var/log/nginx
 
@@ -63,6 +64,7 @@ services:
       - 1.1.1.1
     volumes:
       - ./acme-webroot:/var/www/certbot
+      # Legacy: PEM copy target if you still use Docker-only issuance without host /etc/letsencrypt mount.
       - ./certs:/nginx-certs
       - certbot_etc:/etc/letsencrypt
       - certbot_lib:/var/lib/letsencrypt
