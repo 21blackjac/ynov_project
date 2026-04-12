@@ -253,7 +253,7 @@ async function sendOrderConfirmationEmail(to, orderDetails) {
     return;
   }
 
-  /** Shop copy: ORDER_BCC_EMAIL, or CONTACT_NOTIFY_EMAIL if ORDER_BCC_EMAIL unset. Omits if same as customer. */
+  /** Optional shop copy: ORDER_BCC_EMAIL only. Never BCCs CONTACT_NOTIFY_EMAIL or SMTP_USER. */
   const bccList = getOrderBccEmails(to);
 
   const mailOpts = {
@@ -275,18 +275,26 @@ async function sendOrderConfirmationEmail(to, orderDetails) {
 }
 
 /**
- * BCC addresses for order confirmations (shop inbox). Excludes the customer address.
+ * BCC addresses for order confirmations (optional shop copy). Only ORDER_BCC_EMAIL is used —
+ * not CONTACT_NOTIFY_EMAIL (used for contact form) and not SMTP_USER (sending account).
  */
 function getOrderBccEmails(customerEmail) {
-  const raw =
-    process.env.ORDER_BCC_EMAIL !== undefined
-      ? String(process.env.ORDER_BCC_EMAIL)
-      : String(process.env.CONTACT_NOTIFY_EMAIL || '');
+  const raw = String(process.env.ORDER_BCC_EMAIL ?? '');
   const cust = String(customerEmail || '').toLowerCase().trim();
+  const smtpUser =
+    typeof process.env.SMTP_USER === 'string'
+      ? process.env.SMTP_USER.trim().toLowerCase()
+      : '';
   return raw
     .split(',')
     .map((s) => s.trim().toLowerCase())
-    .filter((e) => e && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(e) && e !== cust);
+    .filter(
+      (e) =>
+        e &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(e) &&
+        e !== cust &&
+        e !== smtpUser
+    );
 }
 
 /**
