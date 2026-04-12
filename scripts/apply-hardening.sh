@@ -104,6 +104,7 @@ echo "==> process accounting (acct)"
 systemctl enable --now acct
 
 echo "==> Lynis profile overlay + session timeout"
+install -d /etc/lynis
 install -m 644 "$H/lynis-custom.prf" /etc/lynis/custom.prf
 install -m 644 "$H/profile-99-ynov-session-timeout.sh" /etc/profile.d/99-ynov-session-timeout.sh
 
