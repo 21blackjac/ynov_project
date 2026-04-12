@@ -6,7 +6,7 @@ Target: raise the **hardening index** toward **~90** without breaking **Docker**
 
 | Area | Action |
 |------|--------|
-| Packages | `libpam-tmpdir`, `apt-listchanges`, `apt-listbugs`, `apt-show-versions`, `debsums`, `libpam-pwquality`, `auditd`, `sysstat`, `acct`, `rkhunter`, `chkrootkit`, `aide` |
+| Packages | `libpam-tmpdir`, `apt-listchanges`, `debsums`, `libpam-pwquality`, `auditd`, `sysstat`, `acct`, `rkhunter`, `chkrootkit`, `aide` (+ `apt-listbugs` / `apt-show-versions` when the repo offers them) |
 | Limits | `/etc/security/limits.d/99-ynov.conf` — disable core dumps |
 | Accounts | `/etc/login.defs` — min/max password age, umask 027, `SHA_CRYPT_MIN_ROUNDS` |
 | PAM | `pam_pwquality` + `/etc/security/pwquality.conf` tweaks |

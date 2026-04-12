@@ -16,12 +16,15 @@ export DEBIAN_FRONTEND=noninteractive
 echo "==> Packages (Lynis DEB/PKGS/HRDN/FINT/ACCT)"
 apt-get update -qq
 apt-get install -y \
-  libpam-tmpdir apt-listchanges apt-listbugs apt-show-versions debsums \
+  libpam-tmpdir apt-listchanges debsums \
   libpam-pwquality \
   auditd audispd-plugins \
   sysstat acct \
   rkhunter chkrootkit \
   aide aide-common
+# Optional (not on all mirrors / arch — Lynis PKGS-* suggestions)
+apt-get install -y apt-listbugs 2>/dev/null || true
+apt-get install -y apt-show-versions 2>/dev/null || true
 
 echo "==> Limits (core dumps)"
 install -m 644 "$H/limits-ynov.conf" /etc/security/limits.d/99-ynov.conf
