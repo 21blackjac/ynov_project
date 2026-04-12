@@ -11,14 +11,99 @@ if [[ $(id -u) -ne 0 ]]; then
   exit 1
 fi
 
-echo "==> Optional packages (Lynis DEB-* / PKGS-*)"
 export DEBIAN_FRONTEND=noninteractive
+
+echo "==> Packages (Lynis DEB/PKGS/HRDN/FINT/ACCT)"
 apt-get update -qq
-apt-get install -y libpam-tmpdir apt-listchanges debsums auditd audispd-plugins
+apt-get install -y \
+  libpam-tmpdir apt-listchanges apt-listbugs apt-show-versions debsums \
+  libpam-pwquality \
+  auditd audispd-plugins \
+  sysstat acct \
+  rkhunter chkrootkit \
+  aide aide-common
+
+echo "==> Limits (core dumps)"
+install -m 644 "$H/limits-ynov.conf" /etc/security/limits.d/99-ynov.conf
+
+echo "==> login.defs (aging, umask, hash rounds)"
+cp -a /etc/login.defs "/etc/login.defs.bak.ynov-$(date +%Y%m%d%H%M%S)" || true
+sed -i 's/^PASS_MIN_DAYS.*/PASS_MIN_DAYS\t1/' /etc/login.defs
+sed -i 's/^PASS_MAX_DAYS.*/PASS_MAX_DAYS\t90/' /etc/login.defs
+sed -i 's/^#*PASS_MIN_DAYS.*/PASS_MIN_DAYS\t1/' /etc/login.defs
+sed -i 's/^#*PASS_MAX_DAYS.*/PASS_MAX_DAYS\t90/' /etc/login.defs
+sed -i 's/^UMASK.*/UMASK\t\t027/' /etc/login.defs
+sed -i 's/^#*UMASK.*/UMASK\t\t027/' /etc/login.defs
+if ! grep -q '^SHA_CRYPT_MIN_ROUNDS' /etc/login.defs; then
+  echo 'SHA_CRYPT_MIN_ROUNDS 5000' >> /etc/login.defs
+fi
+
+echo "==> pwquality"
+if ! grep -q '# ynov pwquality' /etc/security/pwquality.conf; then
+  printf '\n# ynov pwquality\nminlen = 12\ndcredit = -1\nucredit = -1\nlcredit = -1\nocredit = -1\n' >> /etc/security/pwquality.conf
+fi
+
+echo "==> PAM (pwquality)"
+pam-auth-update --package || true
+if ! grep -q pam_pwquality /etc/pam.d/common-password; then
+  python3 - <<'PY'
+from pathlib import Path
+p = Path("/etc/pam.d/common-password")
+text = p.read_text()
+if "pam_pwquality" in text:
+    raise SystemExit(0)
+lines = text.splitlines(True)
+out = []
+inserted = False
+for line in lines:
+    s = line.strip()
+    if not inserted and s.startswith("password") and "pam_unix" in line:
+        out.append("password requisite pam_pwquality.so retry=3\n")
+        inserted = True
+    out.append(line)
+if inserted:
+    p.write_text("".join(out))
+else:
+    raise SystemExit("Could not insert pam_pwquality before pam_unix")
+PY
+fi
+
+echo "==> Banners (/etc/issue, /etc/issue.net)"
+install -m 644 "$H/issue-ynov" /etc/issue
+install -m 644 "$H/issue-ynov" /etc/issue.net
+
+echo "==> Modprobe (protocols + USB storage)"
+install -m 644 "$H/modprobe-99-ynov.conf" /etc/modprobe.d/99-ynov.conf
 
 echo "==> Sysctl (/etc/sysctl.d/99-ynov.conf)"
 install -m 644 "$H/sysctl-99-ynov.conf" /etc/sysctl.d/99-ynov.conf
 sysctl --system
+
+echo "==> auditd rules"
+install -m 640 "$H/audit-50-ynov.rules" /etc/audit/rules.d/50-ynov.rules
+augenrules --load
+systemctl restart auditd
+
+echo "==> sysstat"
+if [[ -f /etc/default/sysstat ]]; then
+  sed -i 's/ENABLED="false"/ENABLED="true"/' /etc/default/sysstat || true
+fi
+systemctl enable --now sysstat
+
+echo "==> process accounting (acct)"
+systemctl enable --now acct
+
+echo "==> rkhunter"
+rkhunter --update || true
+rkhunter --propupd || true
+
+echo "==> AIDE (first init can take several minutes; Docker paths excluded)"
+if ! grep -q '^!/var/lib/docker' /etc/aide/aide.conf 2>/dev/null; then
+  printf '\n# ynov: exclude Docker/container layers\n!/var/lib/docker\n!/var/lib/containers\n' >> /etc/aide/aide.conf
+fi
+if [[ ! -f /var/lib/aide/aide.db.gz ]]; then
+  aideinit || true
+fi
 
 echo "==> SSH hardening (/etc/ssh/sshd_config.d/99-ynov.conf)"
 install -m 644 "$H/sshd-99-ynov.conf" /etc/ssh/sshd_config.d/99-ynov.conf
@@ -31,11 +116,8 @@ else
   exit 1
 fi
 
-echo "==> auditd"
-systemctl enable --now auditd
-
 echo "==> PAM tmpdir (log out/in to apply)"
 pam-auth-update --package || true
 
 echo "Done. Re-run: sudo lynis audit system"
-echo "Hardening index typically moves +3–8 points; exact score depends on profile."
+echo "Target: hardening index ~85–92 depending on profile; 90+ is not guaranteed on Docker/cloud images."

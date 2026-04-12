@@ -1,15 +1,23 @@
 # Server hardening (Lynis)
 
-Target: raise the **hardening index** without breaking **Docker**, **SSH**, or **nginx**.
+Target: raise the **hardening index** toward **~90** without breaking **Docker**, **SSH**, or **nginx**. Exact score depends on the Lynis profile and what the image already ships.
 
 ## What the script does
 
 | Area | Action |
 |------|--------|
-| Packages | `libpam-tmpdir`, `apt-listchanges`, `debsums`, `auditd` |
+| Packages | `libpam-tmpdir`, `apt-listchanges`, `apt-listbugs`, `apt-show-versions`, `debsums`, `libpam-pwquality`, `auditd`, `sysstat`, `acct`, `rkhunter`, `chkrootkit`, `aide` |
+| Limits | `/etc/security/limits.d/99-ynov.conf` — disable core dumps |
+| Accounts | `/etc/login.defs` — min/max password age, umask 027, `SHA_CRYPT_MIN_ROUNDS` |
+| PAM | `pam_pwquality` + `/etc/security/pwquality.conf` tweaks |
+| Banners | `/etc/issue`, `/etc/issue.net` — legal notice (BANN-7126 / BANN-7130) |
+| SSH | `/etc/ssh/sshd_config.d/99-ynov.conf` — `Banner`, no X11, `PermitRootLogin no`, limits |
 | Sysctl | `/etc/sysctl.d/99-ynov.conf` — skips `ip_forward` (Docker) |
-| SSH | `/etc/ssh/sshd_config.d/99-ynov.conf` — no X11, `PermitRootLogin no`, limits |
-| auditd | Enabled for ACCT-9628 |
+| auditd | `/etc/audit/rules.d/50-ynov.rules` — non-empty ruleset (ACCT-9630) |
+| Accounting | `sysstat`, `acct` |
+| Integrity | AIDE first DB via `aideinit` (Docker paths excluded) |
+| Malware | `rkhunter` (update + propupd), `chkrootkit` |
+| Kernel modules | `/etc/modprobe.d/99-ynov.conf` — noop uncommon protocols; disable `usb-storage` |
 
 ## Apply (on the VM)
 
@@ -22,12 +30,18 @@ sudo lynis audit system
 
 Keep an open SSH session while testing; if `sshd -t` fails, the script removes the drop-in.
 
+**First AIDE run** can take several minutes. **rkhunter** needs outbound HTTP for `--update`.
+
 ## Not automated (high impact / environment-specific)
 
 - GRUB password (BOOT-5122) — often skipped on cloud VMs (serial console).
 - Separate partitions for `/home`, `/tmp`, `/var` (FILE-6310) — needs reinstall or volume migration.
 - SSH on non-22 (SSH-7408) — change Oracle NSG + client config if desired.
 - Full sysctl profile — many keys conflict with **Docker**; our file avoids `net.ipv4.ip_forward`.
+
+## Reversing USB storage blacklist
+
+If you ever need a USB disk on this host, remove or comment the `usb-storage` line in `/etc/modprobe.d/99-ynov.conf` and reboot (or `modprobe usb-storage` after unloading the blacklist).
 
 ## After Oracle / IP changes
 
