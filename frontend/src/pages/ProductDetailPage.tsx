@@ -42,7 +42,8 @@ export function ProductDetailPage() {
     return (
       <div className="store-layout product-detail-page">
         <div className="centered product-detail-loading">
-          <div className="spinner" />
+          <p className="sr-only">{t('productDetail.loading')}</p>
+          <div className="spinner" aria-hidden />
         </div>
       </div>
     );
@@ -91,7 +92,7 @@ export function ProductDetailPage() {
               <div className="product-detail-image-frame">
                 <img
                   src={product.image_url}
-                  alt=""
+                  alt={product.name}
                   className="product-detail-image"
                 />
               </div>

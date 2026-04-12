@@ -1,33 +1,38 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../context/I18nContext';
 
 export function CartPage() {
   const { items, totalAmount, totalQuantity, removeFromCart, updateQuantity } =
     useCart();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useI18n();
 
   if (!items.length) {
     return (
       <div className="store-layout">
         <div className="empty-state">
-          <p>Your cart is empty.</p>
+          <p>{t('cart.empty')}</p>
           <Link to="/" className="secondary-link">
-            Start shopping
+            {t('cart.startShopping')}
           </Link>
         </div>
       </div>
     );
   }
 
+  const subtitleKey =
+    totalQuantity === 1 ? 'cart.subtitleOne' : 'cart.subtitleMany';
+
   return (
     <div className="store-layout">
       <div className="cart-layout">
         <div className="cart-main">
-          <h1 className="page-title">Your cart</h1>
+          <h1 className="page-title">{t('cart.title')}</h1>
           <p className="page-subtitle">
-            {totalQuantity} item{totalQuantity !== 1 ? 's' : ''} in your cart.
+            {t(subtitleKey).replace('{count}', String(totalQuantity))}
           </p>
           <div className="cart-list">
             {items.map((item) => (
@@ -41,7 +46,7 @@ export function CartPage() {
                   </div>
                   <div className="cart-item-sub">
                     <label className="cart-qty-label">
-                      Qty
+                      {t('checkout.qty')}
                       <input
                         type="number"
                         min={1}
@@ -60,7 +65,7 @@ export function CartPage() {
                       className="link-button danger"
                       onClick={() => removeFromCart(item.product.id)}
                     >
-                      Remove
+                      {t('cart.remove')}
                     </button>
                   </div>
                 </div>
@@ -72,17 +77,17 @@ export function CartPage() {
           </div>
         </div>
         <aside className="cart-summary">
-          <h2 className="cart-summary-title">Order summary</h2>
+          <h2 className="cart-summary-title">{t('checkout.orderSummary')}</h2>
           <div className="cart-summary-row">
-            <span>Subtotal</span>
+            <span>{t('cart.subtotal')}</span>
             <span>{Number(Number(totalAmount) % 1 === 0 ? Number(totalAmount) : Number(totalAmount).toFixed(2))}DH</span>
           </div>
           <div className="cart-summary-row">
-            <span>Shipping</span>
-            <span>Free</span>
+            <span>{t('cart.shipping')}</span>
+            <span>{t('cart.free')}</span>
           </div>
           <div className="cart-summary-total">
-            <span>Total</span>
+            <span>{t('checkout.total')}</span>
             <span>{Number(Number(totalAmount) % 1 === 0 ? Number(totalAmount) : Number(totalAmount).toFixed(2))}DH</span>
           </div>
           {user ? (
@@ -90,14 +95,14 @@ export function CartPage() {
               className="primary-button cart-checkout-button"
               onClick={() => navigate('/checkout')}
             >
-              Checkout
+              {t('cart.checkout')}
             </button>
           ) : (
             <button
               className="primary-button cart-checkout-button"
               onClick={() => navigate('/login')}
             >
-              Sign in to checkout
+              {t('cart.signInToCheckout')}
             </button>
           )}
         </aside>
