@@ -6,7 +6,7 @@ Target: raise the **hardening index** toward **~90** without breaking **Docker**
 
 | Area | Action |
 |------|--------|
-| Packages | `curl`, `libpam-tmpdir`, `apt-listchanges`, `debsums`, `libpam-pwquality`, `auditd`, `sysstat`, `acct`, `ansible-core`, `rkhunter`, `chkrootkit`, `aide` (+ `apt-listbugs` / `apt-show-versions` when the repo offers them). `rkhunter`/`chkrootkit` are installed with `--no-install-recommends` so **postfix** is not pulled in (cleaner Lynis mail tests). |
+| Packages | `curl`, **`dma`** (tiny MTA so `aide-common` / `bsd-mailx` stay healthy without **postfix**), `libpam-tmpdir`, `apt-listchanges`, `debsums`, `libpam-pwquality`, `auditd`, `sysstat`, `acct`, `ansible-core`, `rkhunter`, `chkrootkit`, `aide` (+ `apt-listbugs` / `apt-show-versions` when available). Rootkit tools use `--no-install-recommends` to avoid pulling **postfix**; any leftover **postfix** is purged after **dma** is installed. |
 | Lynis profile | `/etc/lynis/custom.prf` — skips **KRNL-6000** keys that **Docker** must keep (`ip_forward`, `modules_disabled`, `rp_filter` mismatch) and **AUTH-9262** when **pam_pwquality** is used |
 | Shell | `/etc/profile.d/99-ynov-session-timeout.sh` — `TMOUT` for idle logout |
 | Limits | `/etc/security/limits.d/99-ynov.conf` — disable core dumps |

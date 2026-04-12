@@ -17,6 +17,7 @@ echo "==> Packages (Lynis DEB/PKGS/HRDN/FINT/ACCT/TOOL)"
 apt-get update -qq
 apt-get install -y \
   curl \
+  dma \
   libpam-tmpdir apt-listchanges debsums \
   libpam-pwquality \
   auditd audispd-plugins \
