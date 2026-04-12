@@ -1,4 +1,5 @@
 import './App.css';
+import brandLogoUrl from './assets/brand-logo.svg?url';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import {
   BrowserRouter,
@@ -204,7 +205,7 @@ function AppHeader() {
     <header className="app-header">
       <div className="brand">
         <Link to="/" className="brand-link">
-          <img src="/favicon.svg" alt="" className="brand-logo" aria-hidden="true" />
+          <img src={brandLogoUrl} alt="" className="brand-logo" aria-hidden="true" />
           <span>My Shop</span>
         </Link>
       </div>

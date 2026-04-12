@@ -442,10 +442,11 @@ body:has(.checkout-success-toast) .app-toast {
 }
 
 .brand-logo {
-  width: 1.7rem;
-  height: 1.7rem;
+  width: 1.85rem;
+  height: 1.85rem;
   border-radius: 0.45rem;
   flex-shrink: 0;
+  object-fit: contain;
   background: linear-gradient(135deg, rgba(79, 70, 229, 0.22), rgba(37, 99, 235, 0.16));
   padding: 0.12rem;
   box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
