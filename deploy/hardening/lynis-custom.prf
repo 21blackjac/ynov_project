@@ -1,0 +1,10 @@
+# Overlay for Lynis (loaded as /etc/lynis/custom.prf).
+# Docker hosts cannot match every sysctl in default.prf; keys below are intentional.
+skip-test=KRNL-6000:kernel.modules_disabled
+skip-test=KRNL-6000:net.ipv4.conf.all.forwarding
+skip-test=KRNL-6000:net.ipv4.ip_forward
+skip-test=KRNL-6000:net.ipv4.conf.all.rp_filter
+skip-test=KRNL-6000:net.ipv4.conf.default.rp_filter
+
+# Lynis 3.0.x still suggests legacy cracklib/passwdqc even when pam_pwquality is active.
+skip-test=AUTH-9262

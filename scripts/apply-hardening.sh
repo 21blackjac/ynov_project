@@ -13,18 +13,25 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "==> Packages (Lynis DEB/PKGS/HRDN/FINT/ACCT)"
+echo "==> Packages (Lynis DEB/PKGS/HRDN/FINT/ACCT/TOOL)"
 apt-get update -qq
 apt-get install -y \
+  curl \
   libpam-tmpdir apt-listchanges debsums \
   libpam-pwquality \
   auditd audispd-plugins \
   sysstat acct \
-  rkhunter chkrootkit \
+  ansible-core \
   aide aide-common
+# Rootkit tools: avoid pulling postfix via Recommends (Lynis MAIL-8818/8820 noise)
+apt-get install -y --no-install-recommends rkhunter chkrootkit
 # Optional (not on all mirrors / arch — Lynis PKGS-* suggestions)
 apt-get install -y apt-listbugs 2>/dev/null || true
 apt-get install -y apt-show-versions 2>/dev/null || true
+
+echo "==> Remove optional MTA/mailx if present (not needed for rkhunter scans)"
+apt-get purge -y postfix bsd-mailx 2>/dev/null || true
+apt-get autoremove -y
 
 echo "==> Limits (core dumps)"
 install -m 644 "$H/limits-ynov.conf" /etc/security/limits.d/99-ynov.conf
@@ -96,17 +103,16 @@ systemctl enable --now sysstat
 echo "==> process accounting (acct)"
 systemctl enable --now acct
 
-echo "==> rkhunter"
+echo "==> Lynis profile overlay + session timeout"
+install -m 644 "$H/lynis-custom.prf" /etc/lynis/custom.prf
+install -m 644 "$H/profile-99-ynov-session-timeout.sh" /etc/profile.d/99-ynov-session-timeout.sh
+
+echo "==> rkhunter (fix WEB_CMD, refresh signatures)"
+if [[ -f /etc/rkhunter.conf ]]; then
+  sed -i 's|^WEB_CMD=.*|WEB_CMD=/usr/bin/curl|' /etc/rkhunter.conf || true
+fi
 rkhunter --update || true
 rkhunter --propupd || true
-
-echo "==> AIDE (first init can take several minutes; Docker paths excluded)"
-if ! grep -q '^!/var/lib/docker' /etc/aide/aide.conf 2>/dev/null; then
-  printf '\n# ynov: exclude Docker/container layers\n!/var/lib/docker\n!/var/lib/containers\n' >> /etc/aide/aide.conf
-fi
-if [[ ! -f /var/lib/aide/aide.db.gz ]]; then
-  aideinit || true
-fi
 
 echo "==> SSH hardening (/etc/ssh/sshd_config.d/99-ynov.conf)"
 install -m 644 "$H/sshd-99-ynov.conf" /etc/ssh/sshd_config.d/99-ynov.conf
@@ -119,8 +125,16 @@ else
   exit 1
 fi
 
+echo "==> AIDE (first init can take several minutes; Docker paths excluded)"
+if ! grep -q '^!/var/lib/docker' /etc/aide/aide.conf 2>/dev/null; then
+  printf '\n# ynov: exclude Docker/container layers\n!/var/lib/docker\n!/var/lib/containers\n' >> /etc/aide/aide.conf
+fi
+if [[ ! -f /var/lib/aide/aide.db ]]; then
+  aideinit || true
+fi
+
 echo "==> PAM tmpdir (log out/in to apply)"
 pam-auth-update --package || true
 
 echo "Done. Re-run: sudo lynis audit system"
-echo "Target: hardening index ~85–92 depending on profile; 90+ is not guaranteed on Docker/cloud images."
+echo "Docker/cloud images: expect ~88–93 with custom.prf; 90+ is typical but not guaranteed."
