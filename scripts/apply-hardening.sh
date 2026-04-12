@@ -29,8 +29,8 @@ apt-get install -y --no-install-recommends rkhunter chkrootkit
 apt-get install -y apt-listbugs 2>/dev/null || true
 apt-get install -y apt-show-versions 2>/dev/null || true
 
-echo "==> Remove optional MTA/mailx if present (not needed for rkhunter scans)"
-apt-get purge -y postfix bsd-mailx 2>/dev/null || true
+echo "==> Remove optional MTA if present (do not purge bsd-mailx — it can remove aide-common)"
+apt-get purge -y postfix 2>/dev/null || true
 apt-get autoremove -y
 
 echo "==> Limits (core dumps)"
