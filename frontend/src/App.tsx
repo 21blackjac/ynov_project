@@ -206,7 +206,7 @@ function AppHeader() {
       <div className="brand">
         <Link to="/" className="brand-link">
           <img src={brandLogoUrl} alt="" className="brand-logo" aria-hidden="true" />
-          <span>My Shop</span>
+          <span>Ytech Space</span>
         </Link>
       </div>
       <nav className="app-nav">
